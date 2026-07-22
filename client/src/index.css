@@ -1,0 +1,66 @@
+@import "tailwindcss";
+html,
+body,
+#root {
+    height: 100%;
+}
+
+html {
+    transition: background .25s ease,
+                color .25s ease;
+}
+
+html.dark {
+    background: #020617;
+}
+
+html.light {
+    background: #f8fafc;
+}
+:root {
+  --primary: #2563eb;
+  --secondary: #7c3aed;
+
+  --background: #ffffff;
+  --card: #f8fafc;
+  --surface: #f1f5f9;
+
+  --text: #0f172a;
+  --text-secondary: #334155;
+  --muted: #64748b;
+
+  --border: #cbd5e1;
+}
+
+html.dark {
+  --background: #020617;
+  --card: #0f172a;
+  --surface: #1e293b;
+
+  --text: #f8fafc;
+  --text-secondary: #e2e8f0;
+  --muted: #94a3b8;
+
+  --border: #334155;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+  font-family: "Inter", sans-serif;
+  transition: background .3s ease, color .3s ease;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0%);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}

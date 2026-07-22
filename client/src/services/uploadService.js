@@ -1,0 +1,30 @@
+const BASE = "http://localhost:5001/api/upload";
+
+export const uploadAvatar = async (userId, file) => {
+  const formData = new FormData();
+
+  formData.append("avatar", file);
+
+  const res = await fetch(`${BASE}/avatar/${userId}`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!res.ok) {
+    throw new Error("Upload failed");
+  }
+
+  return await res.json();
+};
+
+export const deleteAvatar = async (userId) => {
+  const res = await fetch(`${BASE}/avatar/${userId}`, {
+    method: "DELETE",
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to delete avatar");
+  }
+
+  return await res.json();
+};

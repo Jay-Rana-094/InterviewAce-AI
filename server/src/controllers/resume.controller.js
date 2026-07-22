@@ -1,0 +1,149 @@
+import fs from "fs";
+import path from "path";
+import { PDFParse } from "pdf-parse"; import mammoth from "mammoth";
+
+import Resume from "../models/Resume.js";
+import { analyzeResume } from "../services/ai.service.js";
+
+const extractResumeText = async (file) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+
+  // PDF
+  if (ext === ".pdf") {
+    const dataBuffer = fs.readFileSync(file.path);
+
+    const parser = new PDFParse({
+      data: dataBuffer,
+    });
+
+    const pdf = await parser.getText();
+
+    return pdf.text;
+  }
+
+  // DOCX
+  if (ext === ".docx") {
+    const result = await mammoth.extractRawText({
+      path: file.path,
+    });
+
+    return result.value;
+  }
+
+  throw new Error("Unsupported file.");
+};
+
+export const uploadResume = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "No resume uploaded.",
+      });
+    }
+
+    // Extract text
+    const resumeText = await extractResumeText(req.file);
+
+    // AI Analysis
+    const analysis = await analyzeResume(resumeText);
+
+    // Remove old resume if exists
+    const existingResume = await Resume.findOne({
+      user: req.body.userId,
+    });
+
+    if (existingResume) {
+      if (fs.existsSync(existingResume.filePath)) {
+        fs.unlinkSync(existingResume.filePath);
+      }
+
+      await Resume.findByIdAndDelete(existingResume._id);
+    }
+
+    // Save new resume
+    const resume = await Resume.create({
+      user: req.body.userId,
+
+      originalName: req.file.originalname,
+
+      filename: req.file.filename,
+
+      filePath: req.file.path,
+
+      mimeType: req.file.mimetype,
+
+      size: req.file.size,
+
+      atsScore: analysis.atsScore,
+
+      skillsScore: analysis.skillsScore,
+
+      keywordScore: analysis.keywordScore,
+
+      formatScore: analysis.formatScore,
+
+      experienceScore: analysis.experienceScore,
+
+      matchedKeywords: analysis.matchedKeywords,
+
+      missingKeywords: analysis.missingKeywords,
+
+      strengths: analysis.strengths,
+
+      improvements: analysis.improvements,
+
+      summary: analysis.summary,
+
+      analyzed: true,
+    });
+
+    res.json({
+      success: true,
+
+      resume,
+
+      analysis,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+
+      message: error.message,
+    });
+  }
+};
+
+export const deleteResume = async (req, res) => {
+  try {
+    const { filename } = req.params;
+
+    const resume = await Resume.findOne({
+      filename,
+    });
+
+    if (resume) {
+      if (fs.existsSync(resume.filePath)) {
+        fs.unlinkSync(resume.filePath);
+      }
+
+      await Resume.findByIdAndDelete(resume._id);
+    }
+
+    res.json({
+      success: true,
+
+      message: "Resume deleted successfully.",
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+
+      message: "Unable to delete resume.",
+    });
+  }
+};
