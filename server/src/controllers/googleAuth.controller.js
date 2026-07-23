@@ -19,7 +19,9 @@ export const googleLogin = async (req, res) => {
         message: "Google credential missing",
       });
     }
-
+console.log("========== GOOGLE LOGIN ==========");
+console.log("Backend Client ID:", process.env.GOOGLE_CLIENT_ID);
+console.log("Credential received:", credential ? "YES" : "NO");
     const ticket = await client.verifyIdToken({
       idToken: credential,
       audience: process.env.GOOGLE_CLIENT_ID,
@@ -91,8 +93,8 @@ export const googleLogin = async (req, res) => {
     });
 
   } catch (err) {
-    console.error("Google Auth Error:", err);
-
+console.error("Google Auth Error");
+console.error(err);
     return res.status(500).json({
       success: false,
       message: "Google Authentication Failed",

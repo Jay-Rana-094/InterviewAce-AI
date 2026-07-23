@@ -24,6 +24,7 @@ app.use(
       "http://localhost:5173",
       "http://15.207.111.151",
       "http://15.207.111.151:4173",
+      "http://15.207.111.151",
     ],
     credentials: true,
   })
