@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-// import SettingsCard from "@/components/settings/SettingsCard";
+import SettingsCard from "@/components/settings/SettingsCard";
 import {
   getProfile,
   updateProfile,
