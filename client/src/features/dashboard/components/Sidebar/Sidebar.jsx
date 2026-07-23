@@ -87,9 +87,7 @@ const Sidebar = () => {
               </div>
             </div>
 
-            <p className="text-xs text-slate-500">
-              AI Interview Platform
-            </p>
+           
           </div>
         )}
 
