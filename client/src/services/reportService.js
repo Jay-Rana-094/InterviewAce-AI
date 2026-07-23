@@ -1,5 +1,4 @@
-const API = "http://localhost:5001/api/reports";
-
+const API = `${import.meta.env.VITE_API_URL}/reports`;
 export const getReport = async (userId) => {
   const res = await fetch(`${API}/${userId}`);
 

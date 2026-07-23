@@ -1,5 +1,4 @@
-const BASE = "http://localhost:5001/api/upload";
-
+const BASE = `${import.meta.env.VITE_API_URL}/upload`;
 export const uploadAvatar = async (userId, file) => {
   const formData = new FormData();
 

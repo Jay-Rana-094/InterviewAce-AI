@@ -1,4 +1,7 @@
-const BASE = "http://localhost:5001/api/profile";
+import { API_BASE } from "@/config/api";
+
+
+const BASE = `${import.meta.env.VITE_API_URL}/profile`;
 
 export const getRecentActivity = async (userId) => {
   const res = await fetch(`${BASE}/activity/${userId}`);

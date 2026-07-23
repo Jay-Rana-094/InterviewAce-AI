@@ -2,8 +2,7 @@ export const saveProgress = async (problem) => {
   const user = JSON.parse(localStorage.getItem("user"));
 console.log(user);
   const response = await fetch(
-    "http://localhost:5001/api/progress/save",
-    {
+`${import.meta.env.VITE_API_URL}/progress/save`,    {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

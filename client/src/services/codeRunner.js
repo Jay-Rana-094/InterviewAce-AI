@@ -4,8 +4,7 @@ export const runCode = async (
   input = ""
 ) => {
   const response = await fetch(
-    "http://localhost:5001/api/code/run",
-    {
+`${import.meta.env.VITE_API_URL}/code/run`,    {
       method: "POST",
 
       headers: {
