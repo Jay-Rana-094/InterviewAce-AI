@@ -25,6 +25,7 @@ app.use(
       "http://15.207.111.151",
       "http://15.207.111.151:4173",
       "http://15.207.111.151",
+      "https://interviewace-ai.duckdns.org",
     ],
     credentials: true,
   })
