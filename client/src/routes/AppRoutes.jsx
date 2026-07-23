@@ -3,7 +3,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import MainLayout from "@/layouts/MainLayout";
 import DashboardLayout from "@/layouts/DashboardLayout";
 
-import Landing from "@/pages/Landing/Landing";
+// import Landing from "@/pages/Landing/Landing";
 import Login from "@/pages/Login/Login";
 import Register from "@/pages/Register/Register";
 import Dashboard from "@/pages/Dashboard/Dashboard";

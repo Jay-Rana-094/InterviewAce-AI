@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-// import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import DashboardHome from "@/features/dashboard/DashboardHome";
@@ -47,17 +46,8 @@ function App() {
 
         <Route
           path="/"
-          element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <AnimatedPage>
-                <Landing />
-              </AnimatedPage>
-            )
-          }
+          element={<Navigate to="/dashboard" replace />}
         />
-
         {/* Login */}
 
         <Route
