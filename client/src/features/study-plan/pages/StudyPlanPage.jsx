@@ -1,0 +1,381 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import {
+  CheckCircle2,
+  Circle,
+  Map,
+  PlayCircle,
+  CalendarDays,
+  Target,
+  RefreshCw,
+  GraduationCap,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import {
+  generateStudyPlan,
+  getStudyPlan,
+  togglePlanDay,
+} from "@/services/studyPlanService";
+import AILoader from "@/features/interview/components/AILoader";
+
+const StudyPlanPage = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [plan, setPlan] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("Software Developer");
+  const [interviewDate, setInterviewDate] = useState("");
+  const [showForm, setShowForm] = useState(false);
+
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getStudyPlan(userId)
+      .then((data) => setPlan(data.plan || null))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [user?._id, user?.id]);
+
+  const handleGenerate = async (e) => {
+    e.preventDefault();
+    const userId = user?._id || user?.id;
+    if (!userId || generating) return;
+
+    setGenerating(true);
+
+    try {
+      const data = await generateStudyPlan(
+        userId,
+        company,
+        role,
+        interviewDate
+      );
+
+      setPlan(data.plan);
+      setShowForm(false);
+      toast.success("Your roadmap is ready!");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleToggleDay = async (dayIndex, completed) => {
+    if (!plan) return;
+
+    // Optimistic update so the checkbox feels instant.
+    const nextDays = plan.days.map((day, index) =>
+      index === dayIndex ? { ...day, completed } : day
+    );
+
+    setPlan({ ...plan, days: nextDays });
+
+    try {
+      const data = await togglePlanDay(plan._id, dayIndex, completed);
+      setPlan(data.plan);
+    } catch {
+      setPlan({ ...plan, days: plan.days });
+      toast.error("Could not save that change.");
+    }
+  };
+
+  if (loading || generating) {
+    return <AILoader />;
+  }
+
+  const completedCount = plan?.days?.filter((day) => day.completed).length || 0;
+  const totalDays = plan?.days?.length || 0;
+  const progress =
+    totalDays === 0 ? 0 : Math.round((completedCount / totalDays) * 100);
+  const nextDay = plan?.days?.find((day) => !day.completed) || null;
+  const minDate = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+  // ---------- Form (no plan yet, or regenerating) ----------
+
+  if (!plan || showForm) {
+    return (
+      <div className="space-y-10">
+        <div className="rounded-3xl bg-linear-to-r from-emerald-600 via-teal-600 to-cyan-700 p-10">
+          <h1 className="text-4xl font-bold text-white">
+            Your Preparation Roadmap
+          </h1>
+
+          <p className="mt-3 max-w-2xl text-slate-200">
+            Tell us the target and the date. The plan is built from
+            your real prep data — your weakest topics first, your
+            level as it actually is.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleGenerate}
+          className="mx-auto max-w-2xl space-y-6 rounded-3xl border border-slate-800 bg-slate-900 p-8"
+        >
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-300">
+              Target company
+            </label>
+
+            <input
+              type="text"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="e.g. Google, Amazon, Juspay"
+              required
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-300">
+              Job position
+            </label>
+
+            <input
+              type="text"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="e.g. Software Developer"
+              required
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-300">
+              Interview date
+            </label>
+
+            <input
+              type="date"
+              value={interviewDate}
+              onChange={(e) => setInterviewDate(e.target.value)}
+              min={minDate}
+              required
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-500 [color-scheme:dark]"
+            />
+
+            <p className="mt-2 text-sm text-slate-500">
+              The plan runs day by day up to the day before your
+              interview (max 30 days).
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white transition hover:bg-emerald-700"
+          >
+            <Map size={20} />
+            Generate my roadmap
+          </button>
+
+          {plan && (
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="w-full text-center text-sm text-slate-400 underline"
+            >
+              Keep my current plan
+            </button>
+          )}
+        </form>
+      </div>
+    );
+  }
+
+  // ---------- Plan view ----------
+
+  return (
+    <div className="space-y-10">
+      <div className="rounded-3xl bg-linear-to-r from-emerald-600 via-teal-600 to-cyan-700 p-10">
+        <h1 className="text-4xl font-bold text-white">
+          {plan.company} — {plan.role}
+        </h1>
+
+        <p className="mt-3 flex flex-wrap items-center gap-4 text-slate-200">
+          <span className="flex items-center gap-2">
+            <CalendarDays size={18} />
+            Interview on {plan.interviewDate}
+          </span>
+
+          <span className="flex items-center gap-2">
+            <Target size={18} />
+            Level: {plan.level}
+          </span>
+        </p>
+
+        {plan.summary && (
+          <p className="mt-4 max-w-2xl text-slate-200">{plan.summary}</p>
+        )}
+
+        <button
+          onClick={() => setShowForm(true)}
+          className="mt-6 flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 font-semibold text-teal-700 transition hover:bg-slate-100"
+        >
+          <RefreshCw size={18} />
+          Regenerate plan
+        </button>
+      </div>
+
+      {/* Progress */}
+
+      <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-white">Your progress</h2>
+
+          <span className="text-2xl font-bold text-emerald-400">
+            {progress}%
+          </span>
+        </div>
+
+        <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-800">
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        <p className="mt-3 text-slate-400">
+          {completedCount} of {totalDays} days completed
+        </p>
+      </div>
+
+      {/* Next up */}
+
+      {nextDay && (
+        <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-6">
+          <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+            <GraduationCap className="text-emerald-400" />
+            Next up — Day {nextDay.day} · {nextDay.date}
+          </h2>
+
+          <p className="mt-2 text-lg font-semibold text-emerald-400">
+            {nextDay.topic}
+          </p>
+
+          <ul className="mt-3 space-y-1">
+            {nextDay.tasks.map((task, index) => (
+              <li key={index} className="leading-7 text-slate-300">
+                • {task}
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-3 text-sm text-slate-400">
+            About {nextDay.hours} hours
+          </p>
+        </div>
+      )}
+
+      {!nextDay && totalDays > 0 && (
+        <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-6 text-center">
+          <h2 className="text-xl font-bold text-white">
+            Roadmap complete — good luck at {plan.company}!
+          </h2>
+
+          <button
+            onClick={() => navigate("/interviews")}
+            className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white transition hover:bg-emerald-700"
+          >
+            <PlayCircle size={20} />
+            Take a mock interview
+          </button>
+        </div>
+      )}
+
+      {/* Day list */}
+
+      <div className="space-y-4">
+        {plan.days.map((day, index) => {
+          const isMockDay =
+            day.topic.toLowerCase().includes("mock interview");
+
+          return (
+            <div
+              key={index}
+              className={`rounded-3xl border p-6 ${
+                day.completed
+                  ? "border-emerald-500/30 bg-emerald-500/5"
+                  : "border-slate-800 bg-slate-900"
+              }`}
+            >
+              <div className="flex items-start gap-4">
+                <button
+                  onClick={() => handleToggleDay(index, !day.completed)}
+                  aria-label={
+                    day.completed ? "Mark day incomplete" : "Mark day done"
+                  }
+                  className="mt-1 shrink-0"
+                >
+                  {day.completed ? (
+                    <CheckCircle2 size={26} className="text-emerald-400" />
+                  ) : (
+                    <Circle size={26} className="text-slate-500" />
+                  )}
+                </button>
+
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-sm font-semibold text-slate-400">
+                      Day {day.day} · {day.date}
+                    </span>
+
+                    {isMockDay && (
+                      <span className="rounded-full bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-400">
+                        Mock interview day
+                      </span>
+                    )}
+                  </div>
+
+                  <h3
+                    className={`mt-2 text-xl font-bold ${
+                      day.completed
+                        ? "text-slate-400 line-through"
+                        : "text-white"
+                    }`}
+                  >
+                    {day.topic}
+                  </h3>
+
+                  <ul className="mt-2 space-y-1">
+                    {day.tasks.map((task, taskIndex) => (
+                      <li
+                        key={taskIndex}
+                        className="leading-7 text-slate-300"
+                      >
+                        • {task}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <p className="mt-2 text-sm text-slate-500">
+                    About {day.hours} hours
+                  </p>
+
+                  {isMockDay && !day.completed && (
+                    <button
+                      onClick={() => navigate("/interviews")}
+                      className="mt-4 flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 font-semibold text-white transition hover:bg-violet-700"
+                    >
+                      <PlayCircle size={18} />
+                      Take a mock interview
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export default StudyPlanPage;

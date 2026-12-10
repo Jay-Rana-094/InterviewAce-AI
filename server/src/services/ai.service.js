@@ -314,6 +314,71 @@ Rules:
 };
 
 /* -------------------------------------------------------------------------- */
+/*                     PERSONALIZED STUDY PLAN                                */
+/* -------------------------------------------------------------------------- */
+
+// Builds a day-by-day interview preparation roadmap from the
+// user's real prep data: weakest DSA topics first, core CS
+// subjects (OOP, DBMS, OS, Computer Networks) mixed in, and a
+// mock interview on the last day before the interview.
+export const generateStudyPlan = async ({
+  company,
+  role,
+  level,
+  dsaSolved,
+  dsaTotal,
+  avgScore,
+  interviews,
+  weakTopics,
+  strongTopics,
+  days,
+  interviewDate,
+}) => {
+  const prompt = `
+You are an expert placement mentor building a day-by-day interview preparation plan for a fresher.
+
+Target company: ${company}
+Target role: ${role}
+Interview date: ${interviewDate}
+Current level: ${level}
+DSA solved: ${dsaSolved} of ${dsaTotal}
+Average interview score: ${avgScore} / 100 (${interviews} interviews taken)
+Weakest DSA topics (prioritise these): ${weakTopics.join(", ") || "none measured yet"}
+Strongest DSA topics: ${strongTopics.join(", ") || "none measured yet"}
+
+Build a plan of exactly ${days} days, one entry per day, from tomorrow up to the day before the interview. The last day must be a mock interview day.
+
+Return ONLY valid JSON.
+
+{
+  "summary": "Two sentences on the plan's focus and how it is sequenced.",
+  "days": [
+    {
+      "day": 1,
+      "topic": "Arrays and Strings",
+      "tasks": ["Solve 3 Medium array problems", "Revise two-pointer and sliding window patterns"],
+      "hours": 3
+    }
+  ]
+}
+
+Rules:
+
+- Exactly ${days} days, numbered 1 to ${days} in order. Do not include dates — they are filled in separately.
+- Weak topics get the earliest days and repeat later if the plan is long enough.
+- Mix DSA topics with core CS subjects the role needs: OOP, DBMS, Operating Systems, Computer Networks.
+- The last day's topic must be "Mock Interview" with tasks like taking a full mock interview and reviewing weak answers.
+- 2-3 concrete tasks per day, each naming something specific to do, not vague advice.
+- hours: realistic daily study hours, 2-4.
+- Only JSON. No markdown. No explanation.
+`;
+
+  const response = await callOpenRouter(prompt);
+
+  return JSON.parse(response);
+};
+
+/* -------------------------------------------------------------------------- */
 /*                          ATS RESUME ANALYZER                               */
 /* -------------------------------------------------------------------------- */
 

@@ -1,0 +1,76 @@
+import mongoose from "mongoose";
+
+// One active preparation roadmap per user. The plan is generated
+// from the user's real prep data (weak DSA topics, interview
+// average, solved count) and their target company, role and
+// interview date. Days can be ticked off as completed, so the
+// page doubles as a progress tracker.
+const studyPlanDaySchema = new mongoose.Schema(
+  {
+    day: {
+      type: Number,
+      required: true,
+    },
+    date: {
+      type: String,
+      required: true,
+    },
+    topic: {
+      type: String,
+      required: true,
+    },
+    tasks: {
+      type: [String],
+      default: [],
+    },
+    hours: {
+      type: Number,
+      default: 2,
+    },
+    completed: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { _id: false }
+);
+
+const studyPlanSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+    },
+    company: {
+      type: String,
+      required: true,
+    },
+    role: {
+      type: String,
+      required: true,
+    },
+    interviewDate: {
+      type: String,
+      required: true,
+    },
+    level: {
+      type: String,
+      required: true,
+    },
+    summary: {
+      type: String,
+      default: "",
+    },
+    days: {
+      type: [studyPlanDaySchema],
+      default: [],
+    },
+  },
+  { timestamps: true }
+);
+
+const StudyPlan = mongoose.model("StudyPlan", studyPlanSchema);
+
+export default StudyPlan;

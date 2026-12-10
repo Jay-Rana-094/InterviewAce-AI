@@ -13,6 +13,7 @@ import analyticsRoutes from "./routes/analytics.routes.js";
 import coachRoutes from "./routes/coach.routes.js";
 import companyAnalyticsRoutes from "./routes/companyAnalytics.routes.js";
 import reportRoutes from "./routes/report.routes.js";
+import studyPlanRoutes from "./routes/studyPlan.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
 
@@ -54,6 +55,8 @@ app.use("/api/analytics", analyticsRoutes);
 app.use("/api/coach", coachRoutes);
 
 app.use("/api/reports", reportRoutes);
+
+app.use("/api/study-plan", studyPlanRoutes);
 
 app.use("/api/profile", profileRoutes);
 

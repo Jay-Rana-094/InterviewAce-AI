@@ -5,6 +5,7 @@ import {
   BrainCircuit,
   MessagesSquare,
   Briefcase,
+  Map,
   Code2,
   Building2,
   BarChart3,
@@ -37,6 +38,11 @@ const menu = [
     title: "Resume Interview",
     icon: Briefcase,
     path: "/resume-interview",
+  },
+  {
+    title: "Study Roadmap",
+    icon: Map,
+    path: "/study-plan",
   },
   {
     title: "DSA Practice",
