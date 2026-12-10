@@ -7,7 +7,7 @@ const OPENROUTER_URL =
 
 const MODEL =
   process.env.AI_MODEL ||
-  "openai/gpt-oss-20b:free";
+  "openai/gpt-oss-120b:free";
 
 async function callOpenRouter(prompt) {
   const apiKey = process.env.OPENROUTER_API_KEY;
