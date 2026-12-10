@@ -47,9 +47,11 @@ const levelFromStats = (dsaSolved, avgScore, interviews) => {
 
 // POST /api/study-plan/generate
 // Body: { userId, company, role, interviewDate: "YYYY-MM-DD" }
-// Loads the user's real weak topics and interview average, asks
-// the AI for a day-by-day plan, and saves it (one active plan
-// per user).
+// Loads the user's real weak topics and interview average, then
+// starts the AI plan generation IN THE BACKGROUND and returns
+// immediately — the AI can take longer than Nginx's 60s proxy
+// timeout, so the page polls GET /api/study-plan/:userId until
+// the plan's status is "ready" (or "failed").
 export const generateStudyPlan = async (req, res) => {
   try {
     const { userId, company, role, interviewDate } = req.body;
@@ -133,7 +135,26 @@ export const generateStudyPlan = async (req, res) => {
 
     const level = levelFromStats(dsaSolved, avgScore, interviews);
 
-    const aiPlan = await generateStudyPlanAI({
+    // Mark the plan as generating and return at once. The old
+    // days stay in the document until the new plan replaces them.
+    await StudyPlan.findOneAndUpdate(
+      { user: userId },
+      {
+        user: userId,
+        company: company.trim(),
+        role: role.trim(),
+        interviewDate,
+        level,
+        status: "generating",
+        error: "",
+      },
+      { upsert: true, new: true }
+    );
+
+    res.json({ success: true, status: "generating" });
+
+    // Background generation — runs after the response is sent.
+    generateStudyPlanAI({
       company: company.trim(),
       role: role.trim(),
       level,
@@ -145,47 +166,77 @@ export const generateStudyPlan = async (req, res) => {
       strongTopics,
       days: planDays,
       interviewDate,
-    });
+    })
+      .then(async (aiPlan) => {
+        // Dates are filled in here, one day at a time from tomorrow.
+        const days = (aiPlan.days || [])
+          .slice(0, planDays)
+          .map((item, index) => ({
+            day: index + 1,
+            date: formatDay(todayMs + (index + 1) * 24 * 60 * 60 * 1000),
+            topic: item.topic || "Practice",
+            tasks: Array.isArray(item.tasks) ? item.tasks : [],
+            hours: Number(item.hours) || 2,
+            completed: false,
+          }));
 
-    // Dates are filled in here, one day at a time from tomorrow.
-    const days = (aiPlan.days || []).slice(0, planDays).map((item, index) => ({
-      day: index + 1,
-      date: formatDay(todayMs + (index + 1) * 24 * 60 * 60 * 1000),
-      topic: item.topic || "Practice",
-      tasks: Array.isArray(item.tasks) ? item.tasks : [],
-      hours: Number(item.hours) || 2,
-      completed: false,
-    }));
+        await StudyPlan.findOneAndUpdate(
+          { user: userId },
+          {
+            summary: aiPlan.summary || "",
+            days,
+            status: "ready",
+            error: "",
+          },
+          { new: true }
+        );
+      })
+      .catch(async (err) => {
+        console.error("Study plan generation failed:", err);
 
-    const plan = await StudyPlan.findOneAndUpdate(
-      { user: userId },
-      {
-        user: userId,
-        company: company.trim(),
-        role: role.trim(),
-        interviewDate,
-        level,
-        summary: aiPlan.summary || "",
-        days,
-      },
-      { upsert: true, new: true }
-    );
-
-    res.json({ success: true, plan });
+        await StudyPlan.findOneAndUpdate(
+          { user: userId },
+          {
+            status: "failed",
+            error:
+              err.message || "The plan could not be generated. Try again.",
+          },
+          { new: true }
+        );
+      });
   } catch (err) {
     console.error(err);
 
-    res.status(500).json({
-      success: false,
-      message: err.message || "Could not generate the study plan.",
-    });
+    // If headers are already sent (response went out), there is
+    // nothing left to answer — the background job reports its
+    // own failure to the document instead.
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        message: err.message || "Could not generate the study plan.",
+      });
+    }
   }
 };
 
 // GET /api/study-plan/:userId
 export const getStudyPlan = async (req, res) => {
   try {
-    const plan = await StudyPlan.findOne({ user: req.params.userId }).lean();
+    const plan = await StudyPlan.findOne({ user: req.params.userId });
+
+    // A generation stuck for over 5 minutes (e.g. the server
+    // restarted mid-generation) is treated as failed, so the
+    // page stops polling and offers a retry instead of waiting
+    // forever.
+    if (
+      plan &&
+      plan.status === "generating" &&
+      Date.now() - new Date(plan.updatedAt).getTime() > 5 * 60 * 1000
+    ) {
+      plan.status = "failed";
+      plan.error = "Generation took too long — please try again.";
+      await plan.save();
+    }
 
     res.json({ success: true, plan: plan || null });
   } catch (err) {

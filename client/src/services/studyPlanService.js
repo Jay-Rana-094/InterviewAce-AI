@@ -1,5 +1,22 @@
 const BASE = import.meta.env.VITE_API_URL;
 
+// Reads a response as JSON, but never throws the raw parser
+// error (e.g. "Unexpected token '<'") when the server answers
+// with an HTML error page instead of JSON.
+const readJson = async (response) => {
+  const text = await response.text();
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      response.status === 504
+        ? "The server took too long to answer. Please try again."
+        : "The server returned an unexpected response. Please try again."
+    );
+  }
+};
+
 export const generateStudyPlan = async (userId, company, role, interviewDate) => {
   const response = await fetch(`${BASE}/study-plan/generate`, {
     method: "POST",
@@ -9,7 +26,7 @@ export const generateStudyPlan = async (userId, company, role, interviewDate) =>
     body: JSON.stringify({ userId, company, role, interviewDate }),
   });
 
-  const data = await response.json();
+  const data = await readJson(response);
 
   if (!response.ok) {
     throw new Error(data.message || "Could not generate the study plan.");
@@ -21,11 +38,13 @@ export const generateStudyPlan = async (userId, company, role, interviewDate) =>
 export const getStudyPlan = async (userId) => {
   const response = await fetch(`${BASE}/study-plan/${userId}`);
 
+  const data = await readJson(response);
+
   if (!response.ok) {
-    throw new Error("Could not load the study plan.");
+    throw new Error(data.message || "Could not load the study plan.");
   }
 
-  return response.json();
+  return data;
 };
 
 export const togglePlanDay = async (planId, dayIndex, completed) => {
@@ -40,7 +59,7 @@ export const togglePlanDay = async (planId, dayIndex, completed) => {
     }
   );
 
-  const data = await response.json();
+  const data = await readJson(response);
 
   if (!response.ok) {
     throw new Error(data.message || "Could not update the day.");

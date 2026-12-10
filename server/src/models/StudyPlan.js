@@ -63,6 +63,18 @@ const studyPlanSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Generation runs in the background (the AI can take longer
+    // than Nginx's 60s proxy timeout), so the page polls this
+    // status until the plan is ready.
+    status: {
+      type: String,
+      enum: ["generating", "ready", "failed"],
+      default: "ready",
+    },
+    error: {
+      type: String,
+      default: "",
+    },
     days: {
       type: [studyPlanDaySchema],
       default: [],

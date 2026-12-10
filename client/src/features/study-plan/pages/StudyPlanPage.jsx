@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -29,13 +29,75 @@ const StudyPlanPage = () => {
   const [role, setRole] = useState("Software Developer");
   const [interviewDate, setInterviewDate] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const pollRef = useRef(null);
+
+  // Generation runs in the background on the server (the AI can
+  // take longer than the 60s proxy timeout), so the page polls
+  // for the finished plan instead of waiting on one request.
+  const startPolling = (userId) => {
+    if (pollRef.current) clearInterval(pollRef.current);
+
+    let attempts = 0;
+
+    pollRef.current = setInterval(async () => {
+      attempts += 1;
+
+      try {
+        const data = await getStudyPlan(userId);
+        const current = data.plan;
+
+        if (current?.status === "ready") {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setPlan(current);
+          setShowForm(false);
+          setGenerating(false);
+          toast.success("Your roadmap is ready!");
+        } else if (current?.status === "failed") {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setGenerating(false);
+          toast.error(
+            current.error || "The plan could not be generated. Try again."
+          );
+        } else if (attempts >= 100) {
+          // ~5 minutes — the server flips a stuck generation to
+          // "failed" at 5 minutes, so this is only a safety net.
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setGenerating(false);
+          toast.error("Still generating — please check back in a moment.");
+        }
+      } catch {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+        setGenerating(false);
+        toast.error("Lost connection while waiting for the plan.");
+      }
+    }, 3000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const userId = user?._id || user?.id;
     if (!userId) return;
 
     getStudyPlan(userId)
-      .then((data) => setPlan(data.plan || null))
+      .then((data) => {
+        setPlan(data.plan || null);
+
+        // Resume waiting if a generation was already running
+        // (e.g. the page was refreshed mid-generation).
+        if (data.plan?.status === "generating") {
+          setGenerating(true);
+          startPolling(userId);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [user?._id, user?.id]);
@@ -48,20 +110,13 @@ const StudyPlanPage = () => {
     setGenerating(true);
 
     try {
-      const data = await generateStudyPlan(
-        userId,
-        company,
-        role,
-        interviewDate
-      );
+      // Returns at once — the plan itself arrives via polling.
+      await generateStudyPlan(userId, company, role, interviewDate);
 
-      setPlan(data.plan);
-      setShowForm(false);
-      toast.success("Your roadmap is ready!");
+      startPolling(userId);
     } catch (err) {
-      toast.error(err.message);
-    } finally {
       setGenerating(false);
+      toast.error(err.message);
     }
   };
 
