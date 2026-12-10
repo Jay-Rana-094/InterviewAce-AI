@@ -3,6 +3,7 @@ import logo from "@/assets/images/logo3.jpeg";
 import {
   LayoutDashboard,
   BrainCircuit,
+  MessagesSquare,
   Code2,
   Building2,
   BarChart3,
@@ -25,6 +26,11 @@ const menu = [
     title: "AI Interviews",
     icon: BrainCircuit,
     path: "/interviews",
+  },
+  {
+    title: "HR Questions",
+    icon: MessagesSquare,
+    path: "/hr-questions",
   },
   {
     title: "DSA Practice",

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import { useAuth } from "@/context/AuthContext";
@@ -14,12 +14,18 @@ import AILoader from "../components/AILoader";
 
 const InterviewSetup = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
 
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [role, setRole] = useState("");
   const [difficulty, setDifficulty] = useState("Easy");
-  const [type, setType] = useState("");
+  // The HR question bank links here with a preselected type.
+  const [type, setType] = useState(
+    interviewTypes.includes(location.state?.type)
+      ? location.state.type
+      : ""
+  );
 
   const [experience, setExperience] = useState("Fresher");
   const [questionCount, setQuestionCount] = useState(10);
