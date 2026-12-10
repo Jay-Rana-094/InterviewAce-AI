@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import HeroStats from "../components/HeroStats";
 import WeeklyActivity from "../components/WeeklyActivity";
 
-import { getTopicMastery } from "@/services/analyticsService";
+import { getTopicMastery, getDashboardStats } from "@/services/analyticsService";
 import CompanyAnalytics from "../components/CompanyAnalytics";
 
 const topicIcons = {
@@ -22,6 +22,7 @@ const topicIcons = {
 
 const AnalyticsPage = () => {
   const [mastery, setMastery] = useState([]);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
 
@@ -30,9 +31,15 @@ const AnalyticsPage = () => {
       try {
         const user = JSON.parse(localStorage.getItem("user"));
 
-        const data = await getTopicMastery(user.id);
+        const userId = user?.id || user?._id;
 
-        setMastery(data);
+        const [masteryData, statsData] = await Promise.all([
+          getTopicMastery(userId),
+          getDashboardStats(userId),
+        ]);
+
+        setMastery(masteryData);
+        setStats(statsData);
       } catch (err) {
         console.error(err);
       } finally {
@@ -66,7 +73,7 @@ const AnalyticsPage = () => {
 
       </div>
 
-      <HeroStats />
+      <HeroStats stats={stats} />
 
       <div className="grid gap-8 xl:grid-cols-2">
 
@@ -74,7 +81,7 @@ const AnalyticsPage = () => {
 
         <div className="h-105">
 
-          <WeeklyActivity />
+          <WeeklyActivity activity={stats?.weeklyActivity} />
 
         </div>
 

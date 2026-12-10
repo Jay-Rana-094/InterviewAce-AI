@@ -1,4 +1,3 @@
-import activity from "../data/activity";
 import { Flame, CheckCircle2 } from "lucide-react";
 
 const colors = [
@@ -11,7 +10,15 @@ const colors = [
 
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
-const WeeklyActivity = () => {
+const emptyActivity = [
+  [0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0],
+];
+
+const WeeklyActivity = ({ activity = emptyActivity }) => {
   const totalSolved = activity.flat().reduce((a, b) => a + b, 0);
 
   const streak = activity.flat().filter((x) => x > 0).length;

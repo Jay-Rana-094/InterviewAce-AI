@@ -1,6 +1,36 @@
+import { useEffect, useState } from "react";
 import { Bot, Target, Flame } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardStats } from "@/services/analyticsService";
+import { dailyTips } from "./dailyTips";
+
+const getTodayTip = () => {
+  const now = new Date();
+  const dayOfYear = Math.floor(
+    (now - new Date(now.getFullYear(), 0, 0)) / 86400000
+  );
+
+  return dailyTips[dayOfYear % dailyTips.length];
+};
 
 const AICoach = () => {
+  const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getDashboardStats(userId)
+      .then(setStats)
+      .catch(() => {});
+  }, [user?._id, user?.id]);
+
+  const dailyGoal = stats?.dailyGoal ?? 2;
+  const todayInterviews = stats?.todayInterviews ?? 0;
+  const goalDone = todayInterviews >= dailyGoal;
+  const streak = stats?.streak ?? 0;
+
   return (
     <div className="flex h-full flex-col bg-slate-950 p-6">
       <h2 className="mb-8 flex items-center gap-2 text-2xl font-bold">
@@ -12,7 +42,7 @@ const AICoach = () => {
         <h3 className="font-semibold">Today's Tip</h3>
 
         <p className="mt-3 text-sm text-slate-400">
-          Focus on explaining your thought process before jumping into code.
+          {getTodayTip()}
         </p>
       </div>
 
@@ -23,7 +53,11 @@ const AICoach = () => {
         </div>
 
         <p className="mt-3 text-slate-400">
-          Complete 2 interviews today.
+          {stats
+            ? goalDone
+              ? `Daily goal complete — ${todayInterviews} of ${dailyGoal} interviews done today.`
+              : `${todayInterviews} of ${dailyGoal} interviews done today.`
+            : `Complete ${dailyGoal} interviews today.`}
         </p>
       </div>
 
@@ -34,11 +68,11 @@ const AICoach = () => {
         </div>
 
         <h1 className="mt-4 text-5xl font-bold">
-          🔥 18
+          🔥 {stats ? streak : "–"}
         </h1>
 
         <p className="text-slate-400">
-          Keep it going!
+          {streak === 0 ? "Start your streak today!" : "Keep it going!"}
         </p>
       </div>
     </div>

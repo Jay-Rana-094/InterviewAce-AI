@@ -1,15 +1,21 @@
+import Interview from "../models/Interview.js";
 import UserProgress from "../models/userProgress.model.js";
 
 export const getReport = async (req, res) => {
   try {
     const { userId } = req.params;
 
+    const interviews = await Interview.countDocuments({
+      user: userId,
+      status: "completed",
+    });
+
     const progress = await UserProgress.findOne({ userId });
 
     if (!progress) {
       return res.json({
         readiness: 0,
-        interviews: 0,
+        interviews,
         successRate: 0,
         strengths: [],
         weaknesses: [],
@@ -175,7 +181,7 @@ export const getReport = async (req, res) => {
 
     res.json({
       readiness,
-      interviews: 0,
+      interviews,
       successRate,
       strengths,
       weaknesses,
