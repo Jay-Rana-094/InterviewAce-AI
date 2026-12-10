@@ -15,6 +15,7 @@ import CompaniesPage from "@/features/companies/pages/CompaniesPage";
 import CompanyProblems from "@/features/companies/pages/CompanyProblems";
 import AnalyticsPage from "@/features/analytics/pages/AnalyticsPage";
 import HRQuestionsPage from "@/features/hr/pages/HRQuestionsPage";
+import ResumeInterviewPage from "@/features/resume-interview/pages/ResumeInterviewPage";
 import ReportsPage from "@/features/reports/pages/ReportsPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 import SettingsPage from "@/pages/Settings/SettingsPage";
@@ -139,6 +140,11 @@ function App() {
           <Route
             path="/hr-questions"
             element={<HRQuestionsPage />}
+          />
+
+          <Route
+            path="/resume-interview"
+            element={<ResumeInterviewPage />}
           />
 
           <Route

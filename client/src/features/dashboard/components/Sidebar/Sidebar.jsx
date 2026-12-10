@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   BrainCircuit,
   MessagesSquare,
+  Briefcase,
   Code2,
   Building2,
   BarChart3,
@@ -31,6 +32,11 @@ const menu = [
     title: "HR Questions",
     icon: MessagesSquare,
     path: "/hr-questions",
+  },
+  {
+    title: "Resume Interview",
+    icon: Briefcase,
+    path: "/resume-interview",
   },
   {
     title: "DSA Practice",

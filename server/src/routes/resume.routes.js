@@ -5,6 +5,7 @@ import upload from "../middleware/upload.middleware.js";
 import {
   uploadResume,
   deleteResume,
+  generateResumePrep,
 } from "../controllers/resume.controller.js";
 
 const router = express.Router();
@@ -26,6 +27,16 @@ DELETE
 router.delete(
   "/:filename",
   deleteResume
+);
+
+/*
+POST
+/api/resume/interview-prep
+Body: { userId }
+*/
+router.post(
+  "/interview-prep",
+  generateResumePrep
 );
 
 export default router;

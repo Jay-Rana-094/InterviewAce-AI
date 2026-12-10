@@ -17,34 +17,48 @@ export const createInterview = async (req, res) => {
       difficulty,
       type,
       questionCount,
+      questions: providedQuestions,
     } = req.body;
 
-    const aiQuestions = await generateInterviewQuestions({
-      company,
-      role,
-      experience,
-      difficulty,
-      type,
-      questionCount,
-    });
+    let questions;
 
-    let parsedQuestions;
-
-    try {
-      parsedQuestions = JSON.parse(aiQuestions);
-    } catch (error) {
-      return res.status(500).json({
-        success: false,
-        message: "AI returned invalid JSON.",
+    // Resume-based interviews pass their own questions (built from
+    // the resume). Use them as-is and skip AI generation.
+    if (Array.isArray(providedQuestions) && providedQuestions.length > 0) {
+      questions = providedQuestions.map((item) => ({
+        question: typeof item === "string" ? item : item.question,
+        answer: "",
+        feedback: "",
+        score: 0,
+      }));
+    } else {
+      const aiQuestions = await generateInterviewQuestions({
+        company,
+        role,
+        experience,
+        difficulty,
+        type,
+        questionCount,
       });
-    }
 
-    const questions = parsedQuestions.map((item) => ({
-      question: item.question,
-      answer: "",
-      feedback: "",
-      score: 0,
-    }));
+      let parsedQuestions;
+
+      try {
+        parsedQuestions = JSON.parse(aiQuestions);
+      } catch (error) {
+        return res.status(500).json({
+          success: false,
+          message: "AI returned invalid JSON.",
+        });
+      }
+
+      questions = parsedQuestions.map((item) => ({
+        question: item.question,
+        answer: "",
+        feedback: "",
+        score: 0,
+      }));
+    }
 
     const interview = await Interview.create({
       user: userId,

@@ -244,6 +244,76 @@ No explanation.
 };
 
 /* -------------------------------------------------------------------------- */
+/*                     RESUME-BASED INTERVIEW PREP                            */
+/* -------------------------------------------------------------------------- */
+
+// Reads a resume and produces interview prep grounded in it:
+// the technical skills, the projects, the weak areas, and 12
+// interview questions (4 project-based, 4 technical, 4 HR),
+// each with what it is based on and a short tip for answering.
+export const generateResumeInterviewPrep = async (resumeText) => {
+  const prompt = `
+You are an expert technical interviewer preparing a fresher for placements.
+
+Read the resume below carefully. Base everything on what is actually in it — do not invent skills, projects, or experience the resume does not mention.
+
+Resume:
+
+${resumeText}
+
+Return ONLY valid JSON.
+
+{
+  "skills": ["React", "Node.js"],
+  "projects": [
+    {
+      "name": "Project name from the resume",
+      "description": "One line on what it does.",
+      "technologies": ["React", "MongoDB"]
+    }
+  ],
+  "weakAreas": [
+    "One honest gap visible in the resume, e.g. no cloud or testing experience",
+    "Another gap, e.g. only one project uses a database"
+  ],
+  "questions": [
+    {
+      "question": "You built X with Y — how did you handle Z?",
+      "category": "Project",
+      "basedOn": "Project name",
+      "tip": "One short tip for answering this well."
+    },
+    {
+      "question": "Explain how skill X works and where you used it.",
+      "category": "Technical",
+      "basedOn": "Skill name",
+      "tip": "One short tip for answering this well."
+    },
+    {
+      "question": "Tell me about yourself.",
+      "category": "HR",
+      "basedOn": "Overall experience",
+      "tip": "One short tip for answering this well."
+    }
+  ]
+}
+
+Rules:
+
+- skills: the technical skills actually listed in the resume (max 15).
+- projects: every project in the resume (max 6), with its real name and technologies.
+- weakAreas: 2-4 honest gaps a fresher interviewer would notice. Be specific, not generic.
+- questions: exactly 12 — 4 with category "Project" (each about a different project, digging into decisions and trade-offs), 4 with category "Technical" (about the listed skills), 4 with category "HR" (based on the experience and background in the resume).
+- Every question must name something from the resume in "basedOn".
+- Only JSON. No markdown. No explanation.
+`;
+
+  const response = await callOpenRouter(prompt);
+
+  return JSON.parse(response);
+};
+
+/* -------------------------------------------------------------------------- */
 /*                          ATS RESUME ANALYZER                               */
 /* -------------------------------------------------------------------------- */
 

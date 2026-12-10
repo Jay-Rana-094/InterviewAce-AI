@@ -3,7 +3,10 @@ import path from "path";
 import { PDFParse } from "pdf-parse"; import mammoth from "mammoth";
 
 import Resume from "../models/Resume.js";
-import { analyzeResume } from "../services/ai.service.js";
+import {
+  analyzeResume,
+  generateResumeInterviewPrep,
+} from "../services/ai.service.js";
 
 const extractResumeText = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -144,6 +147,66 @@ export const deleteResume = async (req, res) => {
       success: false,
 
       message: "Unable to delete resume.",
+    });
+  }
+};
+
+/*
+POST /api/resume/interview-prep
+Body: { userId }
+
+Builds resume-based interview prep from the user's already
+uploaded resume: extracted skills, projects, weak areas, and
+12 interview questions (project, technical, HR) grounded in
+what the resume actually says.
+*/
+export const generateResumePrep = async (req, res) => {
+  try {
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({
+        success: false,
+        message: "userId is required.",
+      });
+    }
+
+    const resume = await Resume.findOne({ user: userId });
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "No resume found. Upload your resume from the Dashboard first.",
+      });
+    }
+
+    if (!fs.existsSync(resume.filePath)) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Your saved resume file is missing. Please upload your resume again from the Dashboard.",
+      });
+    }
+
+    const resumeText = await extractResumeText({
+      originalname: resume.originalName,
+      path: resume.filePath,
+    });
+
+    const prep = await generateResumeInterviewPrep(resumeText);
+
+    res.json({
+      success: true,
+      resumeName: resume.originalName,
+      prep,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
     });
   }
 };
