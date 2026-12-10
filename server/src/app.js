@@ -10,6 +10,7 @@ import resumeRoutes from "./routes/resume.routes.js";
 import codeRoutes from "./routes/code.routes.js";
 import progressRoutes from "./routes/progress.routes.js";
 import analyticsRoutes from "./routes/analytics.routes.js";
+import coachRoutes from "./routes/coach.routes.js";
 import companyAnalyticsRoutes from "./routes/companyAnalytics.routes.js";
 import reportRoutes from "./routes/report.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
@@ -49,6 +50,8 @@ app.use("/api/code", codeRoutes);
 app.use("/api/progress", progressRoutes);
 
 app.use("/api/analytics", analyticsRoutes);
+
+app.use("/api/coach", coachRoutes);
 
 app.use("/api/reports", reportRoutes);
 

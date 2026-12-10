@@ -44,6 +44,72 @@ async function callOpenRouter(prompt) {
     .trim();
 }
 
+// Multi-message chat (system prompt + conversation history), used by
+// the AI Coach. Same model and key as the single-prompt calls above.
+async function chatWithOpenRouter(messages) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("OPENROUTER_API_KEY is missing.");
+  }
+
+  const response = await axios.post(
+    OPENROUTER_URL,
+    {
+      model: MODEL,
+      messages,
+      temperature: 0.4,
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost:5001",
+        "X-Title": "InterviewAce AI",
+      },
+    }
+  );
+
+  return response.data.choices[0].message.content.trim();
+}
+
+/* -------------------------------------------------------------------------- */
+/*                              AI COACH CHAT                                 */
+/* -------------------------------------------------------------------------- */
+
+// Answers a prep question as the user's AI Coach, grounded in their
+// real stats (interviews, scores, DSA progress, streak). `context` is
+// a plain-text summary built by the coach controller from the database;
+// `history` is the recent conversation [{ role, content }].
+export const chatWithCoach = async ({ context, history, question }) => {
+  const messages = [
+    {
+      role: "system",
+      content: `You are the AI Coach inside InterviewAce AI, a friendly and direct interview-prep coach. You help one user prepare for software engineering placements.
+
+Your rules:
+- Answer from the user's real data below. Quote their actual numbers when they are relevant. Never invent scores, streaks, solved counts or interview results.
+- When the user asks what to focus on, pick the weakest areas in their data and name them with a concrete next step (a topic, a difficulty, or taking a mock interview).
+- Keep answers short and practical: a few sentences or a short list, not an essay. Use simple words.
+- If the user asks about something outside interview prep, answer briefly and steer back to prep.
+- If the user's data is empty (no interviews, no problems solved), say so honestly and suggest the smallest first step.
+
+The user's real data right now:
+${context}`,
+    },
+    ...(history || []).map((item) => ({
+      role: item.role === "assistant" ? "assistant" : "user",
+      content: item.content,
+    })),
+    {
+      role: "user",
+      content: question,
+    },
+  ];
+
+  return await chatWithOpenRouter(messages);
+};
+
 export const generateInterviewQuestions = async ({
   company,
   role,
