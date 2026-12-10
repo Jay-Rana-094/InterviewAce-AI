@@ -7,6 +7,26 @@ const IST_TIMEZONE = "Asia/Kolkata";
 const dayKey = (date) =>
   date.toLocaleDateString("en-CA", { timeZone: IST_TIMEZONE });
 
+// Canonical DSA curriculum totals (same source as topic mastery).
+const TOPIC_TOTALS = {
+  Arrays: 20,
+  Strings: 18,
+  "Linked List": 15,
+  Trees: 22,
+  Graphs: 18,
+  DP: 25,
+  Heap: 10,
+  Stack: 10,
+  Queue: 8,
+  Greedy: 12,
+  BinarySearch: 10,
+};
+
+const DSA_TOTAL = Object.values(TOPIC_TOTALS).reduce(
+  (sum, total) => sum + total,
+  0
+);
+
 export const getDashboardStats = async (req, res) => {
   try {
     const { userId } = req.params;
@@ -15,7 +35,9 @@ export const getDashboardStats = async (req, res) => {
       user: userId,
       status: "completed",
     })
-      .select("overallScore completedAt createdAt")
+      .select(
+        "overallScore completedAt createdAt company role communication problemSolving"
+      )
       .lean();
 
     const interviews = completed.length;
@@ -112,6 +134,136 @@ export const getDashboardStats = async (req, res) => {
       weeklyActivity.push(week);
     }
 
+    // ==========================
+    // Weekly interview scores
+    // ==========================
+    // Average overallScore per IST day for the last 7 days (oldest first).
+    // Days with no interview are null, not 0 — there is no score to show.
+    const scoresByDay = new Map();
+
+    completed.forEach((interview) => {
+      const key = dayKey(
+        new Date(interview.completedAt || interview.createdAt)
+      );
+      const entry = scoresByDay.get(key) || { total: 0, count: 0 };
+      entry.total += interview.overallScore || 0;
+      entry.count += 1;
+      scoresByDay.set(key, entry);
+    });
+
+    const weeklyScores = [];
+
+    for (let offset = 6; offset >= 0; offset--) {
+      const day = new Date(istToday);
+      day.setUTCDate(day.getUTCDate() - offset);
+
+      const key = dayKey(day);
+      const entry = scoresByDay.get(key);
+
+      weeklyScores.push({
+        day: day.toLocaleDateString("en-US", {
+          weekday: "short",
+          timeZone: IST_TIMEZONE,
+        }),
+        score: entry ? Math.round(entry.total / entry.count) : null,
+      });
+    }
+
+    // ==========================
+    // Skill progress (real data only)
+    // ==========================
+    // DSA = solved problems against the curriculum total. Communication
+    // and Problem Solving = average interview skill scores (0-100), or
+    // null when no interview has measured them yet. System Design has
+    // no data source anywhere in the app, so it is not reported at all.
+    const avgSkill = (field) =>
+      interviews === 0
+        ? null
+        : Math.round(
+            completed.reduce(
+              (sum, interview) => sum + (interview[field] || 0),
+              0
+            ) / interviews
+          );
+
+    const skillProgress = {
+      dsa: Math.round((dsaSolved / DSA_TOTAL) * 100),
+      communication: avgSkill("communication"),
+      problemSolving: avgSkill("problemSolving"),
+    };
+
+    // ==========================
+    // Recent activity (merged, newest first)
+    // ==========================
+    const recentActivity = [
+      ...completed.map((interview) => ({
+        type: "interview",
+        title: `Completed ${interview.company} interview`,
+        subtitle: interview.role,
+        date: new Date(
+          interview.completedAt || interview.createdAt
+        ).toISOString(),
+        score: interview.overallScore || 0,
+      })),
+      ...solved.map((problem) => ({
+        type: "problem",
+        title: `Solved ${problem.title}`,
+        subtitle: `${problem.topic} • ${problem.difficulty}`,
+        date: new Date(problem.solvedAt).toISOString(),
+        score: null,
+      })),
+    ]
+      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .slice(0, 5);
+
+    // ==========================
+    // Recent interviews (newest first)
+    // ==========================
+    const recentInterviews = [...completed]
+      .sort(
+        (a, b) =>
+          new Date(b.completedAt || b.createdAt) -
+          new Date(a.completedAt || a.createdAt)
+      )
+      .slice(0, 3)
+      .map((interview) => ({
+        company: interview.company,
+        role: interview.role,
+        overallScore: interview.overallScore || 0,
+        completedAt: new Date(
+          interview.completedAt || interview.createdAt
+        ).toISOString(),
+      }));
+
+    // ==========================
+    // Last solved problem + its topic progress
+    // ==========================
+    const lastSolvedProblem = [...solved].sort(
+      (a, b) => new Date(b.solvedAt) - new Date(a.solvedAt)
+    )[0];
+
+    const lastSolved = lastSolvedProblem
+      ? {
+          title: lastSolvedProblem.title,
+          topic: lastSolvedProblem.topic,
+          solvedAt: new Date(lastSolvedProblem.solvedAt).toISOString(),
+          topicSolved: solved.filter(
+            (problem) => problem.topic === lastSolvedProblem.topic
+          ).length,
+          topicTotal:
+            TOPIC_TOTALS[lastSolvedProblem.topic] ||
+            solved.filter(
+              (problem) => problem.topic === lastSolvedProblem.topic
+            ).length,
+        }
+      : null;
+
+    // Problem ids the user has solved (workspace stores them as strings),
+    // so the DSA problem lists can show real solved ticks.
+    const solvedProblemIds = solved.map((problem) =>
+      String(problem.problemId)
+    );
+
     res.json({
       interviews,
       dsaSolved,
@@ -120,6 +272,13 @@ export const getDashboardStats = async (req, res) => {
       todayInterviews,
       dailyGoal: 2,
       weeklyActivity,
+      weeklyScores,
+      skillProgress,
+      recentActivity,
+      recentInterviews,
+      lastSolved,
+      solvedProblemIds,
+      dsaTotal: DSA_TOTAL,
     });
   } catch (err) {
     console.error(err);
@@ -128,20 +287,6 @@ export const getDashboardStats = async (req, res) => {
       message: err.message,
     });
   }
-};
-
-const TOPIC_TOTALS = {
-  Arrays: 20,
-  Strings: 18,
-  "Linked List": 15,
-  Trees: 22,
-  Graphs: 18,
-  DP: 25,
-  Heap: 10,
-  Stack: 10,
-  Queue: 8,
-  Greedy: 12,
-  BinarySearch: 10,
 };
 
 export const getTopicMastery = async (req, res) => {
@@ -157,8 +302,11 @@ export const getTopicMastery = async (req, res) => {
     const topicSolved = {};
 
     progress.solvedProblems.forEach((problem) => {
-      topicSolved[problem.topic] =
-        (topicSolved[problem.topic] || 0) + 1;
+      // Older records may store "Dynamic Programming"; the curriculum
+      // name is "DP", so normalize to keep counts in one bucket.
+      const topic =
+        problem.topic === "Dynamic Programming" ? "DP" : problem.topic;
+      topicSolved[topic] = (topicSolved[topic] || 0) + 1;
     });
 
     const mastery = Object.keys(TOPIC_TOTALS).map((topic) => {

@@ -1,11 +1,32 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardStats } from "@/services/analyticsService";
 import {
   PlayCircle,
   Clock3,
-  ArrowRight,
 } from "lucide-react";
 
 const ContinuePractice = () => {
+  const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getDashboardStats(userId)
+      .then(setStats)
+      .catch(() => {});
+  }, [user?._id, user?.id]);
+
+  // Picks up from the last problem actually solved: its topic, its
+  // title, and real progress within that topic.
+  const lastSolved = stats?.lastSolved || null;
+  const percentage = lastSolved
+    ? Math.round((lastSolved.topicSolved / lastSolved.topicTotal) * 100)
+    : 0;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 25 }}
@@ -21,29 +42,37 @@ const ContinuePractice = () => {
             Keep Practicing
           </div>
 
-          <h2 className="text-3xl font-bold text-white">
-            Dynamic Programming
-          </h2>
+          {lastSolved ? (
+            <>
+              <h2 className="text-3xl font-bold text-white">
+                {lastSolved.topic}
+              </h2>
 
-          <p className="mt-2 text-slate-400">
-            Last solved: Longest Increasing Subsequence
-          </p>
+              <p className="mt-2 text-slate-400">
+                Last solved: {lastSolved.title}
+              </p>
 
-          <div className="mt-5 flex items-center gap-2 text-slate-300">
-            <Clock3 size={18} />
-            18 / 30 Questions Completed
-          </div>
+              <div className="mt-5 flex items-center gap-2 text-slate-300">
+                <Clock3 size={18} />
+                {lastSolved.topicSolved} / {lastSolved.topicTotal} Questions
+                Completed
+              </div>
 
-          <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-800">
-            <div className="h-full w-[60%] rounded-full bg-linear-to-r from-violet-500 to-pink-500"></div>
-          </div>
+              <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-linear-to-r from-violet-500 to-pink-500"
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="mt-2 text-slate-400">
+              No problems solved yet — solve your first problem to pick
+              up where you left off.
+            </p>
+          )}
 
         </div>
-
-        {/* <button className="flex items-center gap-2 rounded-2xl bg-violet-600 px-8 py-4 font-semibold transition hover:bg-violet-700">
-          Resume Practice
-          <ArrowRight size={18} />
-        </button> */}
 
       </div>
     </motion.div>

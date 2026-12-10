@@ -82,7 +82,7 @@ const problems = {
     { id: 62, title: "Alien Dictionary", difficulty: "Hard", companies: ["Google", "Airbnb", "Twitter"], solved: false }
   ],
 
-  "Dynamic Programming": [
+  "DP": [
     { id: 63, title: "Climbing Stairs", difficulty: "Easy", companies: ["Google", "Amazon", "Apple"], solved: false },
     { id: 64, title: "Longest Increasing Subsequence", difficulty: "Medium", companies: ["Google", "Amazon", "Microsoft"], solved: false },
     { id: 65, title: "Longest Common Subsequence", difficulty: "Medium", companies: ["Google", "Amazon", "Meta"], solved: false },

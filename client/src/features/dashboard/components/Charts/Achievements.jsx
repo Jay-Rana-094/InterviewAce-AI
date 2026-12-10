@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardStats } from "@/services/analyticsService";
 import {
   Trophy,
   Medal,
@@ -5,57 +8,84 @@ import {
   Star,
 } from "lucide-react";
 
-const achievements = [
+// Badges are earned from real data only — a badge appears when its
+// requirement is actually met, and never before.
+const BADGE_RULES = [
   {
-    icon: Trophy,
-    title: "Top Performer",
-    color: "text-yellow-400",
-  },
-  {
-    icon: Flame,
-    title: "18 Day Streak",
-    color: "text-orange-400",
-  },
-  {
-    icon: Medal,
-    title: "100 DSA Solved",
-    color: "text-blue-400",
-  },
-  {
+    title: "First Interview",
     icon: Star,
-    title: "AI Master",
     color: "text-purple-400",
+    earned: (stats) => (stats?.interviews || 0) >= 1,
+  },
+  {
+    title: "10 DSA Solved",
+    icon: Medal,
+    color: "text-blue-400",
+    earned: (stats) => (stats?.dsaSolved || 0) >= 10,
+  },
+  {
+    title: "100 DSA Solved",
+    icon: Trophy,
+    color: "text-yellow-400",
+    earned: (stats) => (stats?.dsaSolved || 0) >= 100,
+  },
+  {
+    title: "7 Day Streak",
+    icon: Flame,
+    color: "text-orange-400",
+    earned: (stats) => (stats?.streak || 0) >= 7,
   },
 ];
 
 const Achievements = () => {
+  const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getDashboardStats(userId)
+      .then(setStats)
+      .catch(() => {});
+  }, [user?._id, user?.id]);
+
+  const earned = BADGE_RULES.filter((badge) => badge.earned(stats));
+
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
       <h2 className="mb-6 text-xl font-semibold">
         Achievements
       </h2>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        {achievements.map((item) => {
-          const Icon = item.icon;
+      {earned.length ? (
+        <div className="grid gap-5 md:grid-cols-2">
+          {earned.map((item) => {
+            const Icon = item.icon;
 
-          return (
-            <div
-              key={item.title}
-              className="rounded-xl border border-slate-800 bg-slate-950 p-5"
-            >
-              <Icon
-                className={`${item.color} mb-4`}
-                size={36}
-              />
+            return (
+              <div
+                key={item.title}
+                className="rounded-xl border border-slate-800 bg-slate-950 p-5"
+              >
+                <Icon
+                  className={`${item.color} mb-4`}
+                  size={36}
+                />
 
-              <h3 className="font-semibold">
-                {item.title}
-              </h3>
-            </div>
-          );
-        })}
-      </div>
+                <h3 className="font-semibold">
+                  {item.title}
+                </h3>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-slate-400">
+          No achievements yet — complete your first interview or solve
+          10 problems to earn your first badge.
+        </p>
+      )}
     </div>
   );
 };

@@ -120,7 +120,9 @@ export const getReport = async (req, res) => {
     solved.forEach((problem) => {
       const weight = DIFFICULTY_WEIGHT[problem.difficulty] || 1;
       const attempts = Math.max(1, problem.attempts || 1);
-      const topic = problem.topic;
+      // Older records may store "Dynamic Programming"; normalize to "DP".
+      const topic =
+        problem.topic === "Dynamic Programming" ? "DP" : problem.topic;
 
       if (!topicStatsMap[topic]) {
         topicStatsMap[topic] = {

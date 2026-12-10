@@ -1,42 +1,59 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardStats } from "@/services/analyticsService";
 import {
   CheckCircle2,
-  Trophy,
   Flame,
   Target,
 } from "lucide-react";
 
-const stats = [
-  {
-    title: "Problems Solved",
-    value: "126",
-    icon: CheckCircle2,
-    color: "from-green-500 to-emerald-500",
-  },
-  {
-    title: "Current Streak",
-    value: "12 Days",
-    icon: Flame,
-    color: "from-orange-500 to-red-500",
-  },
-  {
-    title: "Contest Rating",
-    value: "1684",
-    icon: Trophy,
-    color: "from-yellow-500 to-amber-500",
-  },
-  {
-    title: "Completion",
-    value: "68%",
-    icon: Target,
-    color: "from-violet-500 to-purple-500",
-  },
-];
-
 const ProgressCards = () => {
+  const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getDashboardStats(userId)
+      .then(setStats)
+      .catch(() => {});
+  }, [user?._id, user?.id]);
+
+  // Real numbers only. Contest Rating is not shown — nothing in the
+  // app tracks a contest rating. Completion is solved problems
+  // against the DSA curriculum total.
+  const solved = stats?.dsaSolved ?? 0;
+  const streak = stats?.streak ?? 0;
+  const completion = stats?.dsaTotal
+    ? Math.round((solved / stats.dsaTotal) * 100)
+    : 0;
+
+  const cards = [
+    {
+      title: "Problems Solved",
+      value: String(solved),
+      icon: CheckCircle2,
+      color: "from-green-500 to-emerald-500",
+    },
+    {
+      title: "Current Streak",
+      value: `${streak} Days`,
+      icon: Flame,
+      color: "from-orange-500 to-red-500",
+    },
+    {
+      title: "Completion",
+      value: `${completion}%`,
+      icon: Target,
+      color: "from-violet-500 to-purple-500",
+    },
+  ];
+
   return (
     <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-      {stats.map((item, index) => {
+      {cards.map((item, index) => {
         const Icon = item.icon;
 
         return (

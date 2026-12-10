@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Search,
     CheckCircle2,
@@ -6,6 +6,8 @@ import {
     ArrowRight,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardStats } from "@/services/analyticsService";
 import problems from "../data/problems";
 
 const filters = [
@@ -36,10 +38,25 @@ const ProblemTable = ({
     topic = "Arrays",
 }) => {
             const navigate = useNavigate();
+    const { user } = useAuth();
 
     const [search, setSearch] = useState("");
 
     const [filter, setFilter] = useState("All");
+
+    // Real solved ticks: problem ids the user has actually solved.
+    // The static bank file marks everything unsolved, so it is never
+    // used for solved state.
+    const [solvedIds, setSolvedIds] = useState([]);
+
+    useEffect(() => {
+        const userId = user?._id || user?.id;
+        if (!userId) return;
+
+        getDashboardStats(userId)
+            .then((stats) => setSolvedIds(stats.solvedProblemIds || []))
+            .catch(() => {});
+    }, [user?._id, user?.id]);
 
     const list = useMemo(() => {
         return (problems[topic] || []).filter((problem) => {
@@ -142,7 +159,7 @@ const ProblemTable = ({
 
                         <div className="flex items-start gap-4">
 
-                            {problem.solved ? (
+                            {solvedIds.includes(String(problem.id)) ? (
 
                                 <CheckCircle2
                                     className="mt-1 text-emerald-400"
