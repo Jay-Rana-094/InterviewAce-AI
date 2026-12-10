@@ -5,11 +5,22 @@ const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 const OPENROUTER_URL =
   "https://openrouter.ai/api/v1/chat/completions";
 
-const MODEL =
-  process.env.AI_MODEL ||
-  "openai/gpt-oss-120b:free";
+// Models to try, in order. Free models on OpenRouter disappear
+// without warning (gpt-oss-20b:free and gpt-oss-120b:free were
+// both pulled by Dec 2026), so a single dead model must never
+// take the whole app down again: if one fails, the next is tried.
+// The env value leads (so the model can still be changed without
+// a deploy), then Gemma 4 31B, then OpenRouter's own free router.
+const MODELS = [
+  process.env.AI_MODEL,
+  "google/gemma-4-31b-it:free",
+  "openrouter/free",
+].filter((model, index, list) => model && list.indexOf(model) === index);
 
-async function callOpenRouter(prompt) {
+// One chat-completions call against a single model. Returns the
+// reply text, or throws (empty replies count as a failure, so a
+// reasoning model that returns no text falls through to the next).
+async function postChat(model, messages) {
   const apiKey = process.env.OPENROUTER_API_KEY;
 
   if (!apiKey) {
@@ -19,44 +30,7 @@ async function callOpenRouter(prompt) {
   const response = await axios.post(
     OPENROUTER_URL,
     {
-      model: MODEL,
-      messages: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-      temperature: 0.4,
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:5001",
-        "X-Title": "InterviewAce AI",
-      },
-    }
-  );
-
-  return response.data.choices[0].message.content
-    .replace(/```json/g, "")
-    .replace(/```/g, "")
-    .trim();
-}
-
-// Multi-message chat (system prompt + conversation history), used by
-// the AI Coach. Same model and key as the single-prompt calls above.
-async function chatWithOpenRouter(messages) {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is missing.");
-  }
-
-  const response = await axios.post(
-    OPENROUTER_URL,
-    {
-      model: MODEL,
+      model,
       messages,
       temperature: 0.4,
     },
@@ -70,7 +44,60 @@ async function chatWithOpenRouter(messages) {
     }
   );
 
-  return response.data.choices[0].message.content.trim();
+  const content = response.data.choices?.[0]?.message?.content;
+
+  if (!content || !content.trim()) {
+    throw new Error(`Empty response from model ${model}.`);
+  }
+
+  return content;
+}
+
+// Tries each model in MODELS until one answers. A failure worth
+// retrying is a missing/overloaded model (404), a rate limit
+// (429), a provider error (5xx), or a network error (no status).
+// Auth (401) and bad-request (400) errors are not retried —
+// another model would fail the same way.
+async function chatWithFallback(messages) {
+  let lastError = null;
+
+  for (const model of MODELS) {
+    try {
+      return await postChat(model, messages);
+    } catch (err) {
+      lastError = err;
+
+      const status = err.response?.status;
+      const retryable =
+        !status || [404, 429, 500, 502, 503].includes(status);
+
+      if (!retryable) {
+        throw err;
+      }
+
+      console.warn(
+        `OpenRouter model ${model} failed (${status || "no response"}), trying next model.`
+      );
+    }
+  }
+
+  throw lastError;
+}
+
+async function callOpenRouter(prompt) {
+  const content = await chatWithFallback([
+    { role: "user", content: prompt },
+  ]);
+
+  return content.replace(/```json/g, "").replace(/```/g, "").trim();
+}
+
+// Multi-message chat (system prompt + conversation history), used by
+// the AI Coach. Same models and key as the single-prompt calls above.
+async function chatWithOpenRouter(messages) {
+  const content = await chatWithFallback(messages);
+
+  return content.trim();
 }
 
 /* -------------------------------------------------------------------------- */
