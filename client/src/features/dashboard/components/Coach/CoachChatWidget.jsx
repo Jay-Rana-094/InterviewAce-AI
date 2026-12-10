@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, MessageCircle, SendHorizonal, X } from "lucide-react";
+import { Bot, MessageCircle, SendHorizonal, Trash2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { sendCoachMessage } from "@/services/coachService";
+import {
+  sendCoachMessage,
+  getCoachHistory,
+  clearCoachHistory,
+} from "@/services/coachService";
 
 const SUGGESTIONS = [
   "What should I focus on this week?",
@@ -13,14 +17,26 @@ const SUGGESTIONS = [
 // Floating AI Coach: a circle at the bottom-right of every page that
 // opens a floating chat panel. The coach answers from the user's
 // real stats, which the server loads fresh on every message.
-// History lives in the session only — it resets on reload.
+// The conversation is saved in the database, so it survives page
+// refreshes and logins.
 const CoachChatWidget = () => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const threadRef = useRef(null);
+
+  // Load the saved conversation once the user is known.
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getCoachHistory(userId)
+      .then((data) => setMessages(data.messages || []))
+      .catch(() => {});
+  }, [user?._id, user?.id]);
 
   useEffect(() => {
     threadRef.current?.scrollTo({
@@ -44,12 +60,9 @@ const CoachChatWidget = () => {
     setSending(true);
 
     try {
-      // Send only the recent conversation so the prompt stays small.
-      const { reply } = await sendCoachMessage(
-        userId,
-        question,
-        nextMessages.slice(-10)
-      );
+      // The server loads the saved history itself and saves both
+      // messages, so the client only sends the new question.
+      const { reply } = await sendCoachMessage(userId, question);
 
       setMessages([
         ...nextMessages,
@@ -66,6 +79,26 @@ const CoachChatWidget = () => {
       ]);
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleClear = async () => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    // First click arms the button, second click clears.
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+
+    try {
+      await clearCoachHistory(userId);
+      setMessages([]);
+    } catch {
+      // Keep the messages if clearing failed.
+    } finally {
+      setConfirmClear(false);
     }
   };
 
@@ -95,13 +128,34 @@ const CoachChatWidget = () => {
                 </div>
               </div>
 
-              <button
-                onClick={() => setOpen(false)}
-                aria-label="Close chat"
-                className="rounded-full p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-              >
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-1">
+                {messages.length > 0 && (
+                  <button
+                    onClick={handleClear}
+                    aria-label="Clear chat history"
+                    title={
+                      confirmClear
+                        ? "Click again to clear"
+                        : "Clear chat history"
+                    }
+                    className={`rounded-full px-3 py-2 text-xs transition ${
+                      confirmClear
+                        ? "bg-red-600 text-white"
+                        : "text-slate-400 hover:bg-slate-800 hover:text-white"
+                    }`}
+                  >
+                    {confirmClear ? "Sure?" : <Trash2 size={16} />}
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setOpen(false)}
+                  aria-label="Close chat"
+                  className="rounded-full p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             <div

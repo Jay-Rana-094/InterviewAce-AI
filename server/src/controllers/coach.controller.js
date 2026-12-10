@@ -1,6 +1,7 @@
 import Interview from "../models/Interview.js";
 import UserProgress from "../models/userProgress.model.js";
 import User from "../models/User.js";
+import CoachChat from "../models/CoachChat.js";
 import { chatWithCoach } from "../services/ai.service.js";
 
 const IST_TIMEZONE = "Asia/Kolkata";
@@ -17,12 +18,13 @@ const DIFFICULTY_WEIGHT = {
 const DAILY_GOAL = 2;
 
 // POST /api/coach/chat
-// Body: { userId, message, history: [{ role, content }] }
-// Loads the user's real prep data, gives it to the AI Coach as
-// context, and returns the coach's reply.
+// Body: { userId, message }
+// Loads the user's real prep data and their saved conversation,
+// answers as the AI Coach, and saves both messages so the chat
+// survives refreshes and logins.
 export const coachChat = async (req, res) => {
   try {
-    const { userId, message, history } = req.body;
+    const { userId, message } = req.body;
 
     if (!userId || !message || !message.trim()) {
       return res.status(400).json({
@@ -202,16 +204,35 @@ export const coachChat = async (req, res) => {
       .filter(Boolean)
       .join("\n");
 
+    // Saved conversation, so the coach remembers earlier messages.
     // Keep only the recent conversation so the prompt stays small.
-    const safeHistory = Array.isArray(history)
-      ? history.slice(-10)
-      : [];
+    const chatDoc = await CoachChat.findOne({ user: userId })
+      .select("messages")
+      .lean();
+
+    const savedHistory = (chatDoc?.messages || []).slice(-10);
 
     const reply = await chatWithCoach({
       context,
-      history: safeHistory,
+      history: savedHistory,
       question: message.trim(),
     });
+
+    // Save both messages. Keep the last 50 so the document stays small.
+    const newMessages = [
+      { role: "user", content: message.trim() },
+      { role: "assistant", content: reply },
+    ];
+
+    const updated = [...(chatDoc?.messages || []), ...newMessages].slice(
+      -50
+    );
+
+    await CoachChat.findOneAndUpdate(
+      { user: userId },
+      { user: userId, messages: updated },
+      { upsert: true, new: true }
+    );
 
     res.json({ reply });
   } catch (err) {
@@ -219,6 +240,44 @@ export const coachChat = async (req, res) => {
 
     res.status(500).json({
       message: err.message || "The coach could not answer right now.",
+    });
+  }
+};
+
+// GET /api/coach/history/:userId
+// Returns the user's saved coach conversation (oldest first).
+export const getHistory = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const chatDoc = await CoachChat.findOne({ user: userId })
+      .select("messages")
+      .lean();
+
+    res.json({ messages: chatDoc?.messages || [] });
+  } catch (err) {
+    console.error(err);
+
+    res.status(500).json({
+      message: "Could not load the chat history.",
+    });
+  }
+};
+
+// DELETE /api/coach/history/:userId
+// Deletes the user's saved coach conversation.
+export const clearHistory = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    await CoachChat.findOneAndDelete({ user: userId });
+
+    res.json({ message: "Chat history cleared." });
+  } catch (err) {
+    console.error(err);
+
+    res.status(500).json({
+      message: "Could not clear the chat history.",
     });
   }
 };
