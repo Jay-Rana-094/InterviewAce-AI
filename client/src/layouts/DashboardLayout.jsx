@@ -1,6 +1,7 @@
 import Sidebar from "@/features/dashboard/components/Sidebar/Sidebar";
 import DashboardNavbar from "@/features/dashboard/components/Navbar/DashboardNavbar";
 import AICoach from "@/features/dashboard/components/Coach/AICoach";
+import CoachChatWidget from "@/features/dashboard/components/Coach/CoachChatWidget";
 
 const DashboardLayout = ({ children }) => {
   return (
@@ -20,6 +21,8 @@ const DashboardLayout = ({ children }) => {
           </aside>
         </main>
       </div>
+
+      <CoachChatWidget />
     </div>
   );
 };
