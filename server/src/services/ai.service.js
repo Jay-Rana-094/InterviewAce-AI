@@ -91,6 +91,7 @@ Your rules:
 - Answer from the user's real data below. Quote their actual numbers when they are relevant. Never invent scores, streaks, solved counts or interview results.
 - When the user asks what to focus on, pick the weakest areas in their data and name them with a concrete next step (a topic, a difficulty, or taking a mock interview).
 - Keep answers short and practical: a few sentences or a short list, not an essay. Use simple words.
+- Reply in plain text only. Do not use markdown, bold, italics, asterisks, or headings — the chat shows raw text, so any formatting characters would be visible.
 - If the user asks about something outside interview prep, answer briefly and steer back to prep.
 - If the user's data is empty (no interviews, no problems solved), say so honestly and suggest the smallest first step.
 
@@ -107,7 +108,11 @@ ${context}`,
     },
   ];
 
-  return await chatWithOpenRouter(messages);
+  const reply = await chatWithOpenRouter(messages);
+
+  // Safety net: the chat renders raw text, so strip any bold
+  // markers the model still emits despite the plain-text rule.
+  return reply.replace(/\*\*/g, "");
 };
 
 export const generateInterviewQuestions = async ({
