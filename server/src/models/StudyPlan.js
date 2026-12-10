@@ -75,6 +75,15 @@ const studyPlanSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Identifies the latest generation. If two generations run
+    // at once, only the newest one's background job may write
+    // its days — a slower, stale job's update is ignored, so
+    // the plan can never mix one generation's header with
+    // another's days.
+    generationId: {
+      type: String,
+      default: "",
+    },
     days: {
       type: [studyPlanDaySchema],
       default: [],

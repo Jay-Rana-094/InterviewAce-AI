@@ -135,6 +135,13 @@ export const generateStudyPlan = async (req, res) => {
 
     const level = levelFromStats(dsaSolved, avgScore, interviews);
 
+    // Each generation gets a unique id. The background job below
+    // only writes if this id is still the latest — if another
+    // generation started meanwhile, the stale job's update
+    // matches nothing and is ignored.
+    const generationId =
+      Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+
     // Mark the plan as generating and return at once. The old
     // days stay in the document until the new plan replaces them.
     await StudyPlan.findOneAndUpdate(
@@ -147,6 +154,7 @@ export const generateStudyPlan = async (req, res) => {
         level,
         status: "generating",
         error: "",
+        generationId,
       },
       { upsert: true, new: true }
     );
@@ -180,8 +188,11 @@ export const generateStudyPlan = async (req, res) => {
             completed: false,
           }));
 
+        // Only the latest generation may write. If another
+        // generation started meanwhile, this filter matches
+        // nothing and the stale result is dropped.
         await StudyPlan.findOneAndUpdate(
-          { user: userId },
+          { user: userId, generationId },
           {
             summary: aiPlan.summary || "",
             days,
@@ -195,7 +206,7 @@ export const generateStudyPlan = async (req, res) => {
         console.error("Study plan generation failed:", err);
 
         await StudyPlan.findOneAndUpdate(
-          { user: userId },
+          { user: userId, generationId },
           {
             status: "failed",
             error:
