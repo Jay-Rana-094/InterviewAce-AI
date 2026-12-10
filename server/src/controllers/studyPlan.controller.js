@@ -61,7 +61,13 @@ export const generateStudyPlan = async (req, res) => {
       });
     }
 
-    const todayMs = parseDay(new Date().toISOString().slice(0, 10));
+    // "Today" in the user's timezone (Asia/Kolkata), not the
+    // server's UTC date — at night IST the UTC date is a day
+    // behind, which used to shift the whole plan by one day.
+    const todayIso = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata",
+    });
+    const todayMs = parseDay(todayIso);
     const interviewMs = parseDay(interviewDate);
     const daysUntil = Math.round(
       (interviewMs - todayMs) / (24 * 60 * 60 * 1000)
