@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardStats } from "@/services/analyticsService";
 import {
-  LineChart,
+  ComposedChart,
+  Area,
   Line,
   CartesianGrid,
   XAxis,
@@ -46,22 +47,85 @@ const PerformanceChart = () => {
       ) : (
         <div className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data}>
+            <ComposedChart data={data}>
+              <defs>
+                <linearGradient
+                  id="scoreStroke"
+                  x1="0"
+                  y1="0"
+                  x2="1"
+                  y2="0"
+                >
+                  <stop offset="0%" stopColor="#2563EB" />
+                  <stop offset="50%" stopColor="#7C3AED" />
+                  <stop offset="100%" stopColor="#22D3EE" />
+                </linearGradient>
+                <linearGradient
+                  id="scoreFill"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0%" stopColor="#2563EB" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="#2563EB" stopOpacity={0} />
+                </linearGradient>
+                <filter
+                  id="lineGlow"
+                  x="-20%"
+                  y="-20%"
+                  width="140%"
+                  height="140%"
+                >
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
               <CartesianGrid stroke="#1E293B" />
 
               <XAxis dataKey="day" stroke="#94A3B8" />
 
               <YAxis stroke="#94A3B8" domain={[0, 100]} />
 
-              <Tooltip />
+              <Tooltip
+                contentStyle={{
+                  background: "rgba(2,6,23,0.9)",
+                  border: "1px solid #1E293B",
+                  borderRadius: "12px",
+                  backdropFilter: "blur(12px)",
+                  color: "#F1F5F9",
+                }}
+                labelStyle={{ color: "#94A3B8" }}
+                cursor={{ stroke: "#334155", strokeWidth: 1 }}
+              />
+
+              <Area
+                type="monotone"
+                dataKey="score"
+                stroke="none"
+                fill="url(#scoreFill)"
+              />
 
               <Line
                 type="monotone"
                 dataKey="score"
-                stroke="#2563EB"
+                stroke="url(#scoreStroke)"
                 strokeWidth={4}
+                filter="url(#lineGlow)"
+                dot={false}
+                activeDot={{
+                  r: 6,
+                  fill: "#22D3EE",
+                  stroke: "#020617",
+                  strokeWidth: 2,
+                  filter: "url(#lineGlow)",
+                }}
               />
-            </LineChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       )}

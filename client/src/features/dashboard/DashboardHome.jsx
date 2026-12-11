@@ -9,6 +9,7 @@ import ActivityTimeline from "./components/Charts/ActivityTimeline";
 import Achievements from "./components/Charts/Achievements";
 
 import ResumeSection from "@/features/resume/ResumeSection";
+import ShareProgressCard from "./components/ShareProgressCard";
 
 const container = {
   hidden: {},
@@ -32,6 +33,10 @@ const DashboardHome = () => {
       animate="show"
       className="space-y-8"
     >
+
+      <motion.div variants={item} className="flex justify-end">
+        <ShareProgressCard />
+      </motion.div>
 
       <motion.div variants={item}>
         <StatsGrid />

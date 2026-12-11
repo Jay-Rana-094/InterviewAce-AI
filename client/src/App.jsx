@@ -21,6 +21,7 @@ import StudyPlanPage from "@/features/study-plan/pages/StudyPlanPage";
 import ReportsPage from "@/features/reports/pages/ReportsPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 import SettingsPage from "@/pages/Settings/SettingsPage";
+import CommandPalette from "@/components/CommandPalette";
 
 // Sidebar order — navigating to a later page slides in from the right,
 // navigating back to an earlier page slides in from the left.
@@ -110,6 +111,7 @@ function App() {
   return (
     <>
       <NavigationProgress />
+      {user && <CommandPalette />}
       <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         {/* Landing */}
