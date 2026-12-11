@@ -37,7 +37,7 @@ const ReadinessCards = ({ report }) => {
 
           <div
             key={card.title}
-            className="rounded-3xl border border-slate-800 bg-slate-900 p-8 transition hover:border-blue-500"
+            className="glass-card glass-card-hover p-8"
           >
 
             <Icon
@@ -45,11 +45,11 @@ const ReadinessCards = ({ report }) => {
               size={34}
             />
 
-            <p className="mt-6 text-slate-400">
+            <p className="micro-label mt-6">
               {card.title}
             </p>
 
-            <h2 className="mt-2 text-4xl font-bold text-white">
+            <h2 className="mt-2 font-display text-4xl font-bold text-white">
               {card.value}
             </h2>
 

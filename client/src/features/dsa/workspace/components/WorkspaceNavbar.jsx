@@ -77,20 +77,20 @@ const WorkspaceNavbar = () => {
     }
   };
   return (
-    <div className="flex h-18 items-center justify-between border-b border-slate-800 bg-slate-950 px-8">
+    <div className="flex h-18 items-center justify-between border-b border-white/10 bg-slate-950 px-8">
 
       <div className="flex items-center gap-4">
 
         <button
           onClick={() => navigate(-1)}
-          className="rounded-lg bg-slate-800 p-2 hover:bg-slate-700"
+          className="rounded-lg bg-white/[0.06] p-2 hover:bg-white/10"
         >
           <ArrowLeft size={20} />
         </button>
 
         <div>
 
-          <h1 className="text-xl font-bold">
+          <h1 className="font-display text-xl font-bold">
 
             {problem?.title}
 

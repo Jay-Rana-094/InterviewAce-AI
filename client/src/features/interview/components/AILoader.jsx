@@ -46,7 +46,7 @@ const AILoader = () => {
 
         </div>
 
-        <h1 className="text-center text-3xl font-bold text-white">
+        <h1 className="text-center font-display text-3xl font-bold text-white">
           InterviewAce AI
         </h1>
 
@@ -70,7 +70,7 @@ const AILoader = () => {
             >
 
               <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-all duration-300 ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full font-mono text-sm font-bold transition-all duration-300 ${
                   index < step
                     ? "bg-green-500 text-white"
                     : index === step

@@ -14,7 +14,7 @@ const CompanyCard = ({ company }) => {
       transition={{
         duration: 0.25,
       }}
-      className="group rounded-3xl border border-slate-800 bg-slate-900 overflow-hidden"
+      className="group glass-card overflow-hidden"
     >
       <div className="p-6">
 
@@ -28,16 +28,14 @@ const CompanyCard = ({ company }) => {
 
           <div>
 
-            <h2 className="text-xl font-bold text-white">
+            <h2 className="font-display text-xl font-bold text-white">
 
               {company.name}
 
             </h2>
 
             <p className="text-sm text-slate-400">
-
-              {company.questions} Questions
-
+              <span className="font-mono text-white">{company.questions}</span> Questions
             </p>
 
           </div>
@@ -46,15 +44,15 @@ const CompanyCard = ({ company }) => {
 
         <div className="mt-6 grid grid-cols-3 gap-3">
 
-          <div className="rounded-xl bg-slate-800 p-3 text-center">
+          <div className="rounded-xl bg-white/[0.05] p-3 text-center">
 
-            <p className="text-xs text-slate-400">
+            <p className="micro-label">
 
               Easy
 
             </p>
 
-            <p className="font-bold text-green-400">
+            <p className="font-mono font-bold text-green-400">
 
               {company.easy}
 
@@ -62,15 +60,15 @@ const CompanyCard = ({ company }) => {
 
           </div>
 
-          <div className="rounded-xl bg-slate-800 p-3 text-center">
+          <div className="rounded-xl bg-white/[0.05] p-3 text-center">
 
-            <p className="text-xs text-slate-400">
+            <p className="micro-label">
 
               Medium
 
             </p>
 
-            <p className="font-bold text-yellow-400">
+            <p className="font-mono font-bold text-yellow-400">
 
               {company.medium}
 
@@ -78,15 +76,15 @@ const CompanyCard = ({ company }) => {
 
           </div>
 
-          <div className="rounded-xl bg-slate-800 p-3 text-center">
+          <div className="rounded-xl bg-white/[0.05] p-3 text-center">
 
-            <p className="text-xs text-slate-400">
+            <p className="micro-label">
 
               Hard
 
             </p>
 
-            <p className="font-bold text-red-400">
+            <p className="font-mono font-bold text-red-400">
 
               {company.hard}
 

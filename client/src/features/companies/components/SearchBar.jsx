@@ -13,7 +13,7 @@ const SearchBar = ({ value, onChange }) => {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search companies..."
-        className="w-full rounded-2xl border border-slate-800 bg-slate-900 py-4 pl-12 pr-5 text-white outline-none focus:border-blue-500"
+        className="w-full rounded-2xl border border-white/10 bg-white/[0.03] py-4 pl-12 pr-5 text-white outline-none focus:border-blue-500"
       />
 
     </div>

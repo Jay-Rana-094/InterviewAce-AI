@@ -35,7 +35,7 @@ const ProblemPanel = () => {
 
       {/* Title */}
 
-      <h1 className="mt-5 text-4xl font-bold">
+      <h1 className="mt-5 font-display text-4xl font-bold">
         {problem.title}
       </h1>
 
@@ -73,13 +73,13 @@ const ProblemPanel = () => {
       {problem.examples?.map((example, index) => (
         <div
           key={index}
-          className="mt-10 rounded-2xl bg-slate-900 p-6"
+          className="mt-10 rounded-2xl border border-white/10 bg-white/[0.03] p-6"
         >
-          <h3 className="font-semibold">
+          <h3 className="font-display font-semibold">
             Example {index + 1}
           </h3>
 
-          <pre className="mt-5 whitespace-pre-wrap text-slate-300">
+          <pre className="mt-5 whitespace-pre-wrap font-mono text-slate-300">
 {`Input:
 ${example.input}
 
@@ -95,9 +95,9 @@ ${example.explanation}`}
       {/* Constraints */}
 
       {problem.constraints && (
-        <div className="mt-8 rounded-2xl bg-slate-900 p-6">
+        <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
 
-          <h3 className="font-semibold">
+          <h3 className="font-display font-semibold">
             Constraints
           </h3>
 
@@ -119,7 +119,7 @@ ${example.explanation}`}
       {problem.tags && (
         <div className="mt-8">
 
-          <h3 className="mb-3 font-semibold">
+          <h3 className="mb-3 font-display font-semibold">
             Tags
           </h3>
 
@@ -128,7 +128,7 @@ ${example.explanation}`}
             {problem.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-300"
+                className="rounded-full bg-white/[0.05] px-3 py-1 text-sm text-slate-300"
               >
                 {tag}
               </span>

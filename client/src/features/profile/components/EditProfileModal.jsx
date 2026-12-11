@@ -98,13 +98,13 @@ const EditProfileModal = ({
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
 
-            <div className="w-full max-w-xl rounded-3xl border border-slate-700 bg-slate-900 p-8 shadow-2xl">
+            <div className="glass-card w-full max-w-xl p-8 shadow-2xl">
 
                 <div className="mb-8 flex items-center justify-between">
 
                     <div>
 
-                        <h2 className="text-3xl font-bold text-white">
+                        <h2 className="font-display text-3xl font-bold text-white">
                             Edit Profile
                         </h2>
 
@@ -116,7 +116,7 @@ const EditProfileModal = ({
 
                     <button
                         onClick={onClose}
-                        className="rounded-xl p-2 hover:bg-slate-800"
+                        className="rounded-xl p-2 hover:bg-white/[0.06]"
                     >
                         <X className="text-white" />
                     </button>
@@ -135,7 +135,7 @@ const EditProfileModal = ({
                             name="name"
                             value={form.name}
                             onChange={handleChange}
-                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-blue-500"
+                            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none focus:border-blue-500"
                         />
 
                     </div>
@@ -149,7 +149,7 @@ const EditProfileModal = ({
                         <input
                             value={user.email}
                             readOnly
-                            className="w-full rounded-xl border border-slate-800 bg-slate-800 px-4 py-3 text-slate-400"
+                            className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3 text-slate-400"
                         />
 
                     </div>
@@ -164,7 +164,7 @@ const EditProfileModal = ({
                             name="targetCompany"
                             value={form.targetCompany}
                             onChange={handleChange}
-                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none"
+                            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none"
                         >
 
                             <option value="">
@@ -194,7 +194,7 @@ const EditProfileModal = ({
                             name="preferredLanguage"
                             value={form.preferredLanguage}
                             onChange={handleChange}
-                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none"
+                            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none"
                         >
 
                             {languages.map((language) => (
@@ -223,7 +223,7 @@ const EditProfileModal = ({
                             name="weeklyGoal"
                             value={form.weeklyGoal}
                             onChange={handleChange}
-                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none"
+                            className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none"
                         />
 
                     </div>
@@ -234,7 +234,7 @@ const EditProfileModal = ({
 
                     <button
                         onClick={onClose}
-                        className="rounded-xl border border-slate-700 px-6 py-3 hover:bg-slate-800"
+                        className="rounded-xl border border-white/10 px-6 py-3 hover:bg-white/[0.06]"
                     >
                         Cancel
                     </button>

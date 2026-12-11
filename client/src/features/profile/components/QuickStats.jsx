@@ -49,7 +49,7 @@ const QuickStats = ({ report }) => {
         return (
           <div
             key={card.title}
-            className="group rounded-3xl border border-slate-800 bg-slate-900 p-7 transition-all duration-300 hover:-translate-y-1 hover:border-blue-500"
+            className="group glass-card glass-card-hover p-7"
           >
             <div
               className={`mb-6 flex h-14 w-14 items-center justify-center rounded-2xl ${card.bg}`}
@@ -60,11 +60,11 @@ const QuickStats = ({ report }) => {
               />
             </div>
 
-            <h2 className="text-4xl font-bold text-white">
+            <h2 className="font-display text-4xl font-bold text-white">
               {card.value}
             </h2>
 
-            <p className="mt-2 text-slate-400">
+            <p className="micro-label mt-2">
               {card.title}
             </p>
           </div>

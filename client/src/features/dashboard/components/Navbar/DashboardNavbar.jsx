@@ -1,5 +1,6 @@
 import { LogOut } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 
 // Page title from the real route, instead of a hardcoded label.
@@ -25,7 +26,7 @@ const getPageTitle = (pathname) => {
   return "InterviewAce AI";
 };
 
-const DashboardNavbar = () => {
+const DashboardNavbar = ({ hidden }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logoutUser } = useAuth();
@@ -36,8 +37,21 @@ const DashboardNavbar = () => {
   };
 
   return (
-    <header className="pointer-events-none fixed left-1/2 top-4 z-40 flex -translate-x-1/2">
-      <div className="pointer-events-auto flex h-14 max-w-[calc(100vw-2rem)] items-center gap-4 rounded-full border border-white/10 bg-slate-900/70 px-5 shadow-2xl shadow-black/50 backdrop-blur-xl">
+    <motion.header
+      initial={false}
+      animate={{
+        opacity: hidden ? 0 : 1,
+        y: hidden ? -16 : 0,
+        x: "-50%",
+      }}
+      transition={{ duration: 0.4, ease: "easeInOut" }}
+      className="pointer-events-none fixed left-1/2 top-4 z-40 flex"
+    >
+      <div
+        className={`flex h-14 max-w-[calc(100vw-2rem)] items-center gap-4 rounded-full border border-white/10 bg-slate-900/70 px-5 shadow-2xl shadow-black/50 backdrop-blur-xl ${
+          hidden ? "pointer-events-none" : "pointer-events-auto"
+        }`}
+      >
         <h1 className="truncate font-display text-base font-bold text-white">
           {getPageTitle(location.pathname)}
         </h1>
@@ -76,7 +90,7 @@ const DashboardNavbar = () => {
           <LogOut size={18} />
         </button>
       </div>
-    </header>
+    </motion.header>
   );
 };
 

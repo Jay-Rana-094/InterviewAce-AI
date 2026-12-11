@@ -91,7 +91,7 @@ if (loading) {
   return (
     <div className="min-h-screen bg-slate-950 px-6 py-10">
       <div className="mx-auto max-w-7xl">
-        <h1 className="text-4xl font-bold text-white">
+        <h1 className="font-display text-4xl font-bold text-white">
           Start AI Interview
         </h1>
 
@@ -101,7 +101,7 @@ if (loading) {
 
         {/* Companies */}
 
-        <h2 className="mt-10 mb-5 text-xl font-semibold text-white">
+        <h2 className="mt-10 mb-5 font-display text-xl font-semibold text-white">
           Select Company
         </h2>
 
@@ -128,7 +128,7 @@ if (loading) {
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 p-4 text-white outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-white outline-none"
             >
               <option value="">Select Role</option>
 
@@ -148,7 +148,7 @@ if (loading) {
             <select
               value={experience}
               onChange={(e) => setExperience(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 p-4 text-white outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-white outline-none"
             >
               <option>Fresher</option>
               <option>0-1 Years</option>
@@ -166,7 +166,7 @@ if (loading) {
             <select
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 p-4 text-white outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-white outline-none"
             >
               <option>Easy</option>
               <option>Medium</option>
@@ -182,7 +182,7 @@ if (loading) {
             <select
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 p-4 text-white outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-white outline-none"
             >
               <option value="">Select Type</option>
 
@@ -202,7 +202,7 @@ if (loading) {
             <select
               value={questionCount}
               onChange={(e) => setQuestionCount(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 p-4 text-white outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-white outline-none"
             >
               <option value={5}>5</option>
               <option value={10}>10</option>
@@ -217,7 +217,7 @@ if (loading) {
                 Estimated Time
               </p>
 
-              <h3 className="mt-1 text-2xl font-bold text-white">
+              <h3 className="mt-1 font-display text-2xl font-bold text-white">
                 {questionCount * 2} Minutes
               </h3>
             </div>

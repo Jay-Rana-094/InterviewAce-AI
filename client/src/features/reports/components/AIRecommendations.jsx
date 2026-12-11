@@ -8,7 +8,7 @@ const AIRecommendations = ({ report }) => {
     report?.recommendations || [];
 
   return (
-    <div className="rounded-3xl border border-violet-500/20 bg-slate-900 p-8">
+    <div className="rounded-2xl border border-violet-500/20 bg-white/[0.03] p-8">
 
       <div className="mb-8 flex items-center gap-4">
 
@@ -23,7 +23,7 @@ const AIRecommendations = ({ report }) => {
 
         <div>
 
-          <h2 className="text-2xl font-bold text-white">
+          <h2 className="font-display text-2xl font-bold text-white">
             AI Recommendations
           </h2>
 
@@ -43,7 +43,7 @@ const AIRecommendations = ({ report }) => {
 
             <div
               key={index}
-              className="flex items-start gap-4 rounded-2xl border border-slate-800 bg-slate-950 p-5 transition hover:border-violet-500"
+              className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-violet-500"
             >
 
               <ArrowRight

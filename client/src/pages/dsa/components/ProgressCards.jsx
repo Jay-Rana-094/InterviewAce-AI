@@ -63,7 +63,7 @@ const ProgressCards = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.08 }}
             whileHover={{ y: -5 }}
-            className="rounded-3xl border border-slate-800 bg-slate-900 p-6"
+            className="glass-card glass-card-hover p-6"
           >
             <div
               className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br ${item.color}`}
@@ -71,11 +71,11 @@ const ProgressCards = () => {
               <Icon className="text-white" size={28} />
             </div>
 
-            <p className="mt-5 text-slate-400">
+            <p className="micro-label mt-5">
               {item.title}
             </p>
 
-            <h2 className="mt-2 text-4xl font-bold text-white">
+            <h2 className="mt-2 font-display text-4xl font-bold text-white">
               {item.value}
             </h2>
           </motion.div>

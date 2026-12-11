@@ -14,7 +14,7 @@ const StrengthWeakness = ({ report }) => {
 
       {/* Strengths */}
 
-      <div className="rounded-3xl border border-emerald-500/20 bg-slate-900 p-8">
+      <div className="rounded-2xl border border-emerald-500/20 bg-white/[0.03] p-8">
 
         <div className="mb-8 flex items-center gap-4">
 
@@ -29,7 +29,7 @@ const StrengthWeakness = ({ report }) => {
 
           <div>
 
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="font-display text-2xl font-bold text-white">
               Strengths
             </h2>
 
@@ -49,7 +49,7 @@ const StrengthWeakness = ({ report }) => {
 
               <div
                 key={topic}
-                className="flex items-center justify-between rounded-2xl bg-slate-800 px-5 py-4"
+                className="flex items-center justify-between rounded-2xl bg-white/[0.05] px-5 py-4"
               >
 
                 <div className="flex items-center gap-3">
@@ -87,7 +87,7 @@ const StrengthWeakness = ({ report }) => {
 
       {/* Weaknesses */}
 
-      <div className="rounded-3xl border border-red-500/20 bg-slate-900 p-8">
+      <div className="rounded-2xl border border-red-500/20 bg-white/[0.03] p-8">
 
         <div className="mb-8 flex items-center gap-4">
 
@@ -102,7 +102,7 @@ const StrengthWeakness = ({ report }) => {
 
           <div>
 
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="font-display text-2xl font-bold text-white">
               Weaknesses
             </h2>
 
@@ -122,7 +122,7 @@ const StrengthWeakness = ({ report }) => {
 
               <div
                 key={topic}
-                className="flex items-center justify-between rounded-2xl bg-slate-800 px-5 py-4"
+                className="flex items-center justify-between rounded-2xl bg-white/[0.05] px-5 py-4"
               >
 
                 <div className="flex items-center gap-3">

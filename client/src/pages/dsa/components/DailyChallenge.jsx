@@ -44,7 +44,7 @@ const DailyChallenge = () => {
 
           </div>
 
-          <h2 className="text-3xl font-bold text-white">
+          <h2 className="font-display text-3xl font-bold text-white">
 
             {problem.title}
 
@@ -52,7 +52,7 @@ const DailyChallenge = () => {
 
           <p className="mt-3 text-slate-400">
 
-            Difficulty : {problem.difficulty}
+            Difficulty : <span className="font-mono text-white">{problem.difficulty}</span>
 
           </p>
 

@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import Sidebar from "@/features/dashboard/components/Sidebar/Sidebar";
 import DashboardNavbar from "@/features/dashboard/components/Navbar/DashboardNavbar";
 import AICoach from "@/features/dashboard/components/Coach/AICoach";
@@ -24,6 +25,26 @@ const DashboardLayout = ({ children }) => {
       // Private mode etc. — expanding still works for the session.
     }
   }, [dockExpanded]);
+
+  // Top pill hides while scrolling down through content and slides
+  // back in when scrolling up. The content <section> is the scroll
+  // container (the window itself never scrolls).
+  const location = useLocation();
+  const [pillHidden, setPillHidden] = useState(false);
+  const lastScrollTop = useRef(0);
+
+  useEffect(() => {
+    setPillHidden(false);
+    lastScrollTop.current = 0;
+  }, [location.pathname]);
+
+  const handleSectionScroll = (event) => {
+    const y = event.currentTarget.scrollTop;
+    const last = lastScrollTop.current;
+    if (y > last && y > 80) setPillHidden(true);
+    else if (y < last) setPillHidden(false);
+    lastScrollTop.current = y;
+  };
 
   return (
     <div className="relative flex min-h-screen bg-slate-950 text-white">
@@ -52,10 +73,13 @@ const DashboardLayout = ({ children }) => {
           dockExpanded ? "pl-72" : "pl-20 sm:pl-24"
         }`}
       >
-        <DashboardNavbar />
+        <DashboardNavbar hidden={pillHidden} />
 
         <main className="flex flex-1 overflow-hidden pt-20">
-          <section className="flex-1 overflow-y-auto p-8">
+          <section
+            onScroll={handleSectionScroll}
+            className="flex-1 overflow-y-auto p-8"
+          >
             {children}
           </section>
 

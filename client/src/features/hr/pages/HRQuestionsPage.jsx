@@ -64,7 +64,7 @@ const HRQuestionsPage = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search questions..."
-          className="w-full rounded-xl border border-slate-700 bg-slate-900 py-3 pl-11 pr-4 text-white outline-none focus:border-violet-500"
+          className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-3 pl-11 pr-4 text-white outline-none focus:border-violet-500"
         />
       </div>
 
@@ -86,14 +86,14 @@ const HRQuestionsPage = () => {
         ))}
       </div>
 
-      <p className="text-slate-400">
+      <p className="font-mono text-slate-400">
         {filtered.length} question{filtered.length === 1 ? "" : "s"}
       </p>
 
       {/* Questions */}
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 py-20 text-center">
+        <div className="glass-card py-20 text-center">
           <h3 className="text-xl font-semibold text-white">
             No questions found
           </h3>
@@ -110,7 +110,7 @@ const HRQuestionsPage = () => {
             return (
               <div
                 key={item.id}
-                className="rounded-3xl border border-slate-800 bg-slate-900"
+                className="glass-card glass-card-hover"
               >
                 <button
                   onClick={() => setOpenId(open ? null : item.id)}
@@ -121,7 +121,7 @@ const HRQuestionsPage = () => {
                       {item.category}
                     </span>
 
-                    <h3 className="mt-3 text-xl font-bold text-white">
+                    <h3 className="mt-3 font-display text-xl font-bold text-white">
                       {item.question}
                     </h3>
                   </div>
@@ -192,7 +192,7 @@ const HRQuestionsPage = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-4 rounded-2xl bg-slate-950 p-5">
+                    <div className="flex items-start gap-4 rounded-2xl bg-white/[0.03] p-5">
                       <MessageSquare
                         size={20}
                         className="mt-0.5 shrink-0 text-violet-400"

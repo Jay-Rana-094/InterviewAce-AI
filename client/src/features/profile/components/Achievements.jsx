@@ -61,11 +61,11 @@ const Achievements = ({ report }) => {
   ];
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8">
+    <div className="glass-card p-8">
 
       <div className="mb-8">
 
-        <h2 className="text-2xl font-bold text-white">
+        <h2 className="font-display text-2xl font-bold text-white">
           Achievements
         </h2>
 
@@ -87,15 +87,15 @@ const Achievements = ({ report }) => {
               key={badge.title}
               className={`rounded-2xl border p-6 transition ${
                 badge.unlocked
-                  ? "border-slate-700 bg-slate-950 hover:border-blue-500"
-                  : "border-slate-800 bg-slate-950 opacity-60"
+                  ? "border-white/15 bg-white/[0.03] hover:border-blue-500"
+                  : "border-white/10 bg-white/[0.02] opacity-60"
               }`}
             >
               <div
                 className={`mb-5 flex h-14 w-14 items-center justify-center rounded-2xl ${
                   badge.unlocked
-                    ? "bg-slate-800"
-                    : "bg-slate-900"
+                    ? "bg-white/[0.05]"
+                    : "bg-white/[0.03]"
                 }`}
               >
                 <Icon
@@ -108,7 +108,7 @@ const Achievements = ({ report }) => {
                 />
               </div>
 
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="font-display text-lg font-bold text-white">
                 {badge.title}
               </h3>
 

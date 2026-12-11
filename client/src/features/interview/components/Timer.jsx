@@ -19,7 +19,7 @@ const Timer = () => {
   const secs = String(seconds % 60).padStart(2, "0");
 
   return (
-    <div className="rounded-xl bg-red-500/10 px-5 py-3 text-lg font-bold text-red-400">
+    <div className="rounded-xl bg-red-500/10 px-5 py-3 font-mono text-lg font-bold text-red-400">
       ⏱ {mins}:{secs}
     </div>
   );

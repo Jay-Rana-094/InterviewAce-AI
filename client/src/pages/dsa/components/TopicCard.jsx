@@ -17,7 +17,7 @@ const TopicCard = ({ topic }) => {
       transition={{
         duration: 0.25,
       }}
-      className="group cursor-pointer overflow-hidden rounded-3xl border border-slate-800 bg-slate-900"
+      className="group glass-card cursor-pointer overflow-hidden"
     >
       {/* Gradient Header */}
 
@@ -37,7 +37,7 @@ const TopicCard = ({ topic }) => {
 
         </div>
 
-        <h3 className="mt-5 text-xl font-bold text-white">
+        <h3 className="mt-5 font-display text-xl font-bold text-white">
           {topic.title}
         </h3>
 
@@ -49,11 +49,11 @@ const TopicCard = ({ topic }) => {
 
         <div className="flex justify-between text-sm">
 
-          <span className="text-slate-400">
+          <span className="micro-label">
             Problems
           </span>
 
-          <span className="font-semibold text-white">
+          <span className="font-mono font-semibold text-white">
             {topic.problems}
           </span>
 
@@ -61,11 +61,11 @@ const TopicCard = ({ topic }) => {
 
         <div className="flex justify-between text-sm">
 
-          <span className="text-slate-400">
+          <span className="micro-label">
             Solved
           </span>
 
-          <span className="font-semibold text-emerald-400">
+          <span className="font-mono font-semibold text-emerald-400">
             {topic.solved}
           </span>
 
@@ -77,11 +77,11 @@ const TopicCard = ({ topic }) => {
 
           <div className="mb-2 flex justify-between text-xs">
 
-            <span className="text-slate-400">
+            <span className="micro-label">
               Progress
             </span>
 
-            <span className="font-medium text-white">
+            <span className="font-mono font-medium text-white">
               {percentage}%
             </span>
 

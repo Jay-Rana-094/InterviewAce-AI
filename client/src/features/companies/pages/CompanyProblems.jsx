@@ -52,13 +52,13 @@ const CompanyProblems = () => {
 
       <div className="grid gap-6 md:grid-cols-3">
 
-        <div className="rounded-2xl bg-slate-900 p-6">
+        <div className="glass-card p-6">
 
-          <p className="text-slate-400">
+          <p className="micro-label">
             Easy
           </p>
 
-          <h2 className="mt-3 text-4xl font-bold text-green-400">
+          <h2 className="mt-3 font-display text-4xl font-bold text-green-400">
 
             {currentCompany.easy}
 
@@ -66,13 +66,13 @@ const CompanyProblems = () => {
 
         </div>
 
-        <div className="rounded-2xl bg-slate-900 p-6">
+        <div className="glass-card p-6">
 
-          <p className="text-slate-400">
+          <p className="micro-label">
             Medium
           </p>
 
-          <h2 className="mt-3 text-4xl font-bold text-yellow-400">
+          <h2 className="mt-3 font-display text-4xl font-bold text-yellow-400">
 
             {currentCompany.medium}
 
@@ -80,13 +80,13 @@ const CompanyProblems = () => {
 
         </div>
 
-        <div className="rounded-2xl bg-slate-900 p-6">
+        <div className="glass-card p-6">
 
-          <p className="text-slate-400">
+          <p className="micro-label">
             Hard
           </p>
 
-          <h2 className="mt-3 text-4xl font-bold text-red-400">
+          <h2 className="mt-3 font-display text-4xl font-bold text-red-400">
 
             {currentCompany.hard}
 

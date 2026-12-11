@@ -19,7 +19,7 @@ const FilterTabs = ({ active, setActive }) => {
           className={`rounded-xl px-5 py-2 transition ${
             active === tab
               ? "bg-blue-600 text-white"
-              : "bg-slate-900 text-slate-400 hover:bg-slate-800"
+              : "bg-white/[0.03] text-slate-400 hover:bg-white/[0.06]"
           }`}
         >
           {tab}

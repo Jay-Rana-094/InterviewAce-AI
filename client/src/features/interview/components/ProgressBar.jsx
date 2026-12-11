@@ -3,7 +3,7 @@ const ProgressBar = ({ current, total }) => {
 
   return (
     <div className="w-full">
-      <div className="mb-2 flex justify-between text-sm text-slate-400">
+      <div className="mb-2 flex justify-between font-mono text-sm text-slate-400">
         <span>
           Question {current} / {total}
         </span>

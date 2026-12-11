@@ -194,7 +194,7 @@ const finishInterview = async () => {
 
           <div className="mx-auto mb-6 h-16 w-16 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
 
-          <h2 className="text-2xl font-bold text-white">
+          <h2 className="font-display text-2xl font-bold text-white">
             Preparing Interview...
           </h2>
 
@@ -211,9 +211,9 @@ const finishInterview = async () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 px-6">
 
-        <div className="rounded-2xl border border-red-500/30 bg-slate-900 p-10 text-center">
+        <div className="rounded-2xl border border-red-500/30 bg-white/[0.03] p-10 text-center">
 
-          <h2 className="mb-4 text-3xl font-bold text-red-400">
+          <h2 className="mb-4 font-display text-3xl font-bold text-red-400">
             Something went wrong
           </h2>
 
@@ -241,13 +241,13 @@ const finishInterview = async () => {
 
         {/* Header */}
 
-        <div className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div className="mb-8 glass-card p-6">
 
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
 
             <div>
 
-              <h1 className="text-3xl font-bold text-white">
+              <h1 className="font-display text-3xl font-bold text-white">
                 {interview.company}
               </h1>
 
@@ -259,9 +259,9 @@ const finishInterview = async () => {
 
             <div className="flex items-center gap-5">
 
-              <div className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2">
+              <div className="rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2">
 
-                <p className="text-xs text-slate-400">
+                <p className="micro-label">
                   Auto Save
                 </p>
 
@@ -293,11 +293,11 @@ const finishInterview = async () => {
 
           <div className="mb-3 flex items-center justify-between">
 
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="font-display text-lg font-semibold text-white">
               Interview Progress
             </h2>
 
-            <span className="text-sm text-slate-400">
+            <span className="font-mono text-sm text-slate-400">
 
               {Math.round(
                 ((currentQuestion + 1) / totalQuestions) * 100
@@ -327,11 +327,11 @@ const finishInterview = async () => {
 
         {/* Answer */}
 
-        <div className="mb-10 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div className="mb-10 glass-card p-6">
 
           <div className="mb-5 flex items-center justify-between">
 
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="font-display text-xl font-semibold text-white">
               Your Answer
             </h2>
 
@@ -354,49 +354,49 @@ const finishInterview = async () => {
 
         <div className="mb-10 grid gap-5 md:grid-cols-4">
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
 
-            <p className="text-sm text-slate-400">
+            <p className="micro-label">
               Company
             </p>
 
-            <h3 className="mt-2 text-lg font-semibold text-white">
+            <h3 className="mt-2 font-display text-lg font-semibold text-white">
               {interview.company}
             </h3>
 
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
 
-            <p className="text-sm text-slate-400">
+            <p className="micro-label">
               Role
             </p>
 
-            <h3 className="mt-2 text-lg font-semibold text-white">
+            <h3 className="mt-2 font-display text-lg font-semibold text-white">
               {interview.role}
             </h3>
 
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
 
-            <p className="text-sm text-slate-400">
+            <p className="micro-label">
               Difficulty
             </p>
 
-            <h3 className="mt-2 text-lg font-semibold text-white">
+            <h3 className="mt-2 font-display text-lg font-semibold text-white">
               {interview.difficulty}
             </h3>
 
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
 
-            <p className="text-sm text-slate-400">
+            <p className="micro-label">
               Questions
             </p>
 
-            <h3 className="mt-2 text-lg font-semibold text-white">
+            <h3 className="mt-2 font-display text-lg font-semibold text-white">
               {totalQuestions}
             </h3>
 

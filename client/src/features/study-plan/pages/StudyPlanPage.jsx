@@ -171,7 +171,7 @@ const StudyPlanPage = () => {
 
         <form
           onSubmit={handleGenerate}
-          className="mx-auto max-w-2xl space-y-6 rounded-3xl border border-slate-800 bg-slate-900 p-8"
+          className="glass-card mx-auto max-w-2xl space-y-6 p-8"
         >
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-300">
@@ -184,7 +184,7 @@ const StudyPlanPage = () => {
               onChange={(e) => setCompany(e.target.value)}
               placeholder="e.g. Google, Amazon, Juspay"
               required
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none focus:border-emerald-500"
             />
           </div>
 
@@ -199,7 +199,7 @@ const StudyPlanPage = () => {
               onChange={(e) => setRole(e.target.value)}
               placeholder="e.g. Software Developer"
               required
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none focus:border-emerald-500"
             />
           </div>
 
@@ -214,7 +214,7 @@ const StudyPlanPage = () => {
               onChange={(e) => setInterviewDate(e.target.value)}
               min={minDate}
               required
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-500 [color-scheme:dark]"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white outline-none focus:border-emerald-500 [color-scheme:dark]"
             />
 
             <p className="mt-2 text-sm text-slate-500">
@@ -281,11 +281,11 @@ const StudyPlanPage = () => {
 
       {/* Progress */}
 
-      <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
+      <div className="glass-card p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white">Your progress</h2>
+          <h2 className="font-display text-xl font-bold text-white">Your progress</h2>
 
-          <span className="text-2xl font-bold text-emerald-400">
+          <span className="font-mono text-2xl font-bold text-emerald-400">
             {progress}%
           </span>
         </div>
@@ -306,12 +306,12 @@ const StudyPlanPage = () => {
 
       {nextDay && (
         <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-6">
-          <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-white">
             <GraduationCap className="text-emerald-400" />
             Next up — Day {nextDay.day} · {nextDay.date}
           </h2>
 
-          <p className="mt-2 text-lg font-semibold text-emerald-400">
+          <p className="mt-2 font-display text-lg font-semibold text-emerald-400">
             {nextDay.topic}
           </p>
 
@@ -324,7 +324,7 @@ const StudyPlanPage = () => {
           </ul>
 
           <p className="mt-3 text-sm text-slate-400">
-            About {nextDay.hours} hours
+            About <span className="font-mono text-white">{nextDay.hours}</span> hours
           </p>
         </div>
       )}
@@ -358,7 +358,7 @@ const StudyPlanPage = () => {
               className={`rounded-3xl border p-6 ${
                 day.completed
                   ? "border-emerald-500/30 bg-emerald-500/5"
-                  : "border-slate-800 bg-slate-900"
+                  : "border-white/10 bg-white/[0.03]"
               }`}
             >
               <div className="flex items-start gap-4">
@@ -378,7 +378,7 @@ const StudyPlanPage = () => {
 
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-sm font-semibold text-slate-400">
+                    <span className="font-mono text-sm font-semibold text-slate-400">
                       Day {day.day} · {day.date}
                     </span>
 
@@ -411,7 +411,7 @@ const StudyPlanPage = () => {
                   </ul>
 
                   <p className="mt-2 text-sm text-slate-500">
-                    About {day.hours} hours
+                    About <span className="font-mono text-white">{day.hours}</span> hours
                   </p>
 
                   {isMockDay && !day.completed && (

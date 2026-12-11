@@ -29,7 +29,7 @@ const CompanyAnalytics = () => {
     : null;
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8">
+    <div className="glass-card p-8">
 
       {/* Header */}
 
@@ -37,7 +37,7 @@ const CompanyAnalytics = () => {
 
         <div>
 
-          <h2 className="text-2xl font-bold text-white">
+          <h2 className="font-display text-2xl font-bold text-white">
             Company Progress
           </h2>
 
@@ -93,7 +93,7 @@ const CompanyAnalytics = () => {
 
           <div
             key={company.company}
-            className="rounded-2xl border border-slate-800 bg-slate-950 p-5 transition hover:border-blue-500"
+            className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-blue-500"
           >
 
             <div className="mb-3 flex items-center justify-between">
@@ -105,12 +105,12 @@ const CompanyAnalytics = () => {
                 </h3>
 
                 <p className="text-sm text-slate-400">
-                  {company.solved} of {company.total} solved
+                  <span className="font-mono text-white">{company.solved}</span> of <span className="font-mono text-white">{company.total}</span> solved
                 </p>
 
               </div>
 
-              <span className="rounded-full bg-blue-600/20 px-3 py-1 text-sm font-semibold text-blue-400">
+              <span className="rounded-full bg-blue-600/20 px-3 py-1 font-mono text-sm font-semibold text-blue-400">
                 {company.percentage}%
               </span>
 

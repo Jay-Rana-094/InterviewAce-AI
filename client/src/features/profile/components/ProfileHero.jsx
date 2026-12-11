@@ -5,7 +5,7 @@ const ProfileHero = ({
   onEdit,
 }) => {
   return (
-    <div className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900">
+    <div className="glass-card overflow-hidden">
 
       {/* Banner */}
 

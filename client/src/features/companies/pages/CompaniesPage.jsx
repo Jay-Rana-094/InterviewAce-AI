@@ -148,11 +148,11 @@ const filteredCompanies = useMemo(() => {
 
         <div className="mb-6 flex items-center justify-between">
 
-          <h2 className="text-2xl font-bold text-white">
+          <h2 className="font-display text-2xl font-bold text-white">
             All Companies
           </h2>
 
-          <span className="rounded-full bg-slate-800 px-4 py-2 text-sm text-slate-300">
+          <span className="rounded-full bg-white/[0.05] px-4 py-2 font-mono text-sm text-slate-300">
             {filteredCompanies.length} Companies
           </span>
 
@@ -160,7 +160,7 @@ const filteredCompanies = useMemo(() => {
 
         {filteredCompanies.length === 0 ? (
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 py-20 text-center">
+          <div className="glass-card py-20 text-center">
 
             <h3 className="text-xl font-semibold text-white">
               No companies found

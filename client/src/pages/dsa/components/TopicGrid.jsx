@@ -51,7 +51,7 @@ const TopicGrid = () => {
 
       <div>
 
-        <h2 className="text-3xl font-bold text-white">
+        <h2 className="font-display text-3xl font-bold text-white">
           Explore DSA Topics
         </h2>
 

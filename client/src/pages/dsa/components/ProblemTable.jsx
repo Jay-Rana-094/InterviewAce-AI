@@ -79,17 +79,17 @@ const ProblemTable = ({
     }, [topic, search, filter]);
 
     return (
-        <section className="rounded-3xl border border-slate-800 bg-slate-900">
+        <section className="glass-card">
 
             {/* Header */}
 
-            <div className="border-b border-slate-800 p-6">
+            <div className="border-b border-white/10 p-6">
 
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
 
                     <div>
 
-                        <h2 className="text-3xl font-bold text-white">
+                        <h2 className="font-display text-3xl font-bold text-white">
                             {topic} Problems
                         </h2>
 
@@ -114,7 +114,7 @@ const ProblemTable = ({
                                 setSearch(e.target.value)
                             }
                             placeholder="Search problems..."
-                            className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-11 pr-4 text-white outline-none focus:border-violet-500"
+                            className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-3 pl-11 pr-4 text-white outline-none focus:border-violet-500"
                         />
 
                     </div>
@@ -134,7 +134,7 @@ const ProblemTable = ({
 
               ${filter === item
                                     ? "bg-violet-600 text-white"
-                                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                    : "bg-white/[0.05] text-slate-300 hover:bg-white/10"
                                 }`}
                         >
                             {item}
@@ -148,13 +148,13 @@ const ProblemTable = ({
 
             {/* Table */}
 
-            <div className="divide-y divide-slate-800">
+            <div className="divide-y divide-white/10">
 
                 {list.map((problem) => (
 
                     <div
                         key={problem.id}
-                        className="flex flex-col gap-5 p-6 transition hover:bg-slate-800/40 lg:flex-row lg:items-center lg:justify-between"
+                        className="flex flex-col gap-5 p-6 transition hover:bg-white/[0.03] lg:flex-row lg:items-center lg:justify-between"
                     >
 
                         <div className="flex items-start gap-4">
@@ -177,7 +177,7 @@ const ProblemTable = ({
 
                             <div>
 
-                                <h3 className="text-lg font-semibold text-white">
+                                <h3 className="font-display text-lg font-semibold text-white">
                                     {problem.title}
                                 </h3>
 
@@ -187,7 +187,7 @@ const ProblemTable = ({
 
                                         <span
                                             key={company}
-                                            className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-300"
+                                            className="rounded-full bg-white/[0.05] px-3 py-1 text-xs text-slate-300"
                                         >
                                             {company}
                                         </span>

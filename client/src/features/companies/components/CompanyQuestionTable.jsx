@@ -25,13 +25,13 @@ const CompanyQuestionTable = ({ questions }) => {
   }, [questions, search]);
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900">
+    <div className="glass-card">
 
       {/* Header */}
 
-      <div className="border-b border-slate-800 p-6">
+      <div className="border-b border-white/10 p-6">
 
-        <h2 className="text-2xl font-bold text-white">
+        <h2 className="font-display text-2xl font-bold text-white">
           Interview Questions
         </h2>
 
@@ -48,7 +48,7 @@ const CompanyQuestionTable = ({ questions }) => {
               setSearch(e.target.value)
             }
             placeholder="Search question..."
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-11 pr-4 text-white outline-none"
+            className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-3 pl-11 pr-4 text-white outline-none"
           />
 
         </div>
@@ -61,7 +61,7 @@ const CompanyQuestionTable = ({ questions }) => {
 
         <thead>
 
-          <tr className="border-b border-slate-800 text-left text-slate-400">
+          <tr className="border-b border-white/10 text-left text-slate-400">
 
             <th className="p-5">Question</th>
 
@@ -81,7 +81,7 @@ const CompanyQuestionTable = ({ questions }) => {
 
             <tr
               key={question.id}
-              className="border-b border-slate-800 transition hover:bg-slate-800/40"
+              className="border-b border-white/10 transition hover:bg-white/[0.03]"
             >
 
               <td className="p-5 font-medium text-white">
@@ -93,7 +93,7 @@ const CompanyQuestionTable = ({ questions }) => {
               <td>
 
                 <span
-                  className={`font-semibold ${difficultyColor[question.difficulty]}`}
+                  className={`font-mono font-semibold ${difficultyColor[question.difficulty]}`}
                 >
                   {question.difficulty}
                 </span>
@@ -102,7 +102,7 @@ const CompanyQuestionTable = ({ questions }) => {
 
               <td>
 
-                <span className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-300">
+                <span className="rounded-full bg-white/[0.05] px-3 py-1 text-sm text-slate-300">
 
                   {question.topic}
 

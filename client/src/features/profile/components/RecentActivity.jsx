@@ -5,11 +5,11 @@ import {
 
 const RecentActivity = ({ activity }) => {
   return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8">
+    <div className="glass-card p-8">
 
       <div className="mb-8">
 
-        <h2 className="text-2xl font-bold text-white">
+        <h2 className="font-display text-2xl font-bold text-white">
           Recent Activity
         </h2>
 
@@ -42,7 +42,7 @@ const RecentActivity = ({ activity }) => {
 
             <div
               key={problem.problemId}
-              className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-950 p-5 transition hover:border-blue-500"
+              className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-blue-500"
             >
 
               <div className="flex items-center gap-4">
@@ -76,13 +76,13 @@ const RecentActivity = ({ activity }) => {
 
               <div className="text-right">
 
-                <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-blue-400">
+                <span className="rounded-full bg-white/[0.05] px-3 py-1 text-xs text-blue-400">
 
                   {problem.company}
 
                 </span>
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 font-mono text-xs text-slate-500">
 
                   {new Date(problem.solvedAt).toLocaleDateString()}
 

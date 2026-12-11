@@ -31,7 +31,7 @@ const ContinuePractice = () => {
     <motion.div
       initial={{ opacity: 0, y: 25 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-3xl border border-slate-800 bg-slate-900 p-8"
+      className="glass-card glass-card-hover p-8"
     >
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
 
@@ -44,7 +44,7 @@ const ContinuePractice = () => {
 
           {lastSolved ? (
             <>
-              <h2 className="text-3xl font-bold text-white">
+              <h2 className="font-display text-3xl font-bold text-white">
                 {lastSolved.topic}
               </h2>
 
@@ -54,7 +54,7 @@ const ContinuePractice = () => {
 
               <div className="mt-5 flex items-center gap-2 text-slate-300">
                 <Clock3 size={18} />
-                {lastSolved.topicSolved} / {lastSolved.topicTotal} Questions
+                <span className="font-mono">{lastSolved.topicSolved} / {lastSolved.topicTotal}</span> Questions
                 Completed
               </div>
 

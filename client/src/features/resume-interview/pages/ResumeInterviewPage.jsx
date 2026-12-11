@@ -89,7 +89,7 @@ const ResumeInterviewPage = () => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 py-20 text-center">
+        <div className="glass-card py-20 text-center">
           <FileText size={40} className="mx-auto text-slate-500" />
 
           <h3 className="mt-4 text-xl font-semibold text-white">
@@ -141,8 +141,8 @@ const ResumeInterviewPage = () => {
       {/* Skills */}
 
       {prep.skills?.length > 0 && (
-        <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
-          <h2 className="text-xl font-bold text-white">
+        <div className="glass-card p-6">
+          <h2 className="font-display text-xl font-bold text-white">
             Skills found in your resume
           </h2>
 
@@ -163,7 +163,7 @@ const ResumeInterviewPage = () => {
 
       {prep.projects?.length > 0 && (
         <div>
-          <h2 className="flex items-center gap-2 text-2xl font-bold text-white">
+          <h2 className="flex items-center gap-2 font-display text-2xl font-bold text-white">
             <Briefcase className="text-blue-400" />
             Your projects
           </h2>
@@ -172,9 +172,9 @@ const ResumeInterviewPage = () => {
             {prep.projects.map((project, index) => (
               <div
                 key={index}
-                className="rounded-3xl border border-slate-800 bg-slate-900 p-6"
+                className="glass-card glass-card-hover p-6"
               >
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="font-display text-lg font-bold text-white">
                   {project.name}
                 </h3>
 
@@ -204,7 +204,7 @@ const ResumeInterviewPage = () => {
 
       {prep.weakAreas?.length > 0 && (
         <div className="rounded-3xl border border-amber-500/30 bg-amber-500/5 p-6">
-          <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-white">
             <AlertTriangle className="text-amber-400" />
             Weak areas to work on
           </h2>
@@ -227,7 +227,7 @@ const ResumeInterviewPage = () => {
 
         return (
           <div key={category}>
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="font-display text-2xl font-bold text-white">
               {category === "Project" && "Project questions"}
               {category === "Technical" && "Technical questions"}
               {category === "HR" && "HR questions"}
@@ -241,7 +241,7 @@ const ResumeInterviewPage = () => {
                 return (
                   <div
                     key={id}
-                    className="rounded-3xl border border-slate-800 bg-slate-900"
+                    className="glass-card glass-card-hover"
                   >
                     <button
                       onClick={() => setOpenId(open ? null : id)}
@@ -252,7 +252,7 @@ const ResumeInterviewPage = () => {
                           Based on: {item.basedOn}
                         </span>
 
-                        <h3 className="mt-3 text-xl font-bold text-white">
+                        <h3 className="mt-3 font-display text-xl font-bold text-white">
                           {item.question}
                         </h3>
                       </div>
@@ -290,8 +290,8 @@ const ResumeInterviewPage = () => {
 
       {/* Practice CTA */}
 
-      <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8 text-center">
-        <h2 className="text-2xl font-bold text-white">
+      <div className="glass-card p-8 text-center">
+        <h2 className="font-display text-2xl font-bold text-white">
           Ready to practice?
         </h2>
 
