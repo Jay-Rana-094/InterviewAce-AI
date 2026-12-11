@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import Login from "@/pages/Login";
@@ -21,16 +22,41 @@ import ReportsPage from "@/features/reports/pages/ReportsPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 import SettingsPage from "@/pages/Settings/SettingsPage";
 
-function AnimatedPage({ children }) {
+// Sidebar order — navigating to a later page slides in from the right,
+// navigating back to an earlier page slides in from the left.
+const ROUTE_ORDER = {
+  "/dashboard": 0,
+  "/dsa": 1,
+  "/companies": 2,
+  "/analytics": 3,
+  "/reports": 4,
+  "/interviews": 5,
+  "/hr-questions": 6,
+  "/resume-interview": 7,
+  "/study-plan": 8,
+  "/profile": 9,
+  "/settings": 10,
+};
+
+function routeIndex(pathname) {
+  if (pathname in ROUTE_ORDER) return ROUTE_ORDER[pathname];
+  if (pathname.startsWith("/companies/")) return 2.5;
+  if (pathname.startsWith("/dsa/topic/")) return 1.5;
+  if (pathname.startsWith("/interview/")) return 5.5;
+  if (pathname.startsWith("/workspace/")) return 1.5;
+  return null;
+}
+
+function AnimatedPage({ children, direction = 0 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{
+      initial={{
         opacity: 0,
-        y: -20,
-        transition: { duration: 0.2, ease: "easeInOut" },
+        x: direction === 0 ? 0 : direction * 60,
+        y: direction === 0 ? 20 : 0,
       }}
+      animate={{ opacity: 1, x: 0, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.2, ease: "easeInOut" } }}
       transition={{
         duration: 0.35,
         ease: "easeInOut",
@@ -58,31 +84,32 @@ function NavigationProgress() {
   );
 }
 
-// Glass curtain that sweeps left-to-right over the incoming page
-// on every navigation. Pointer-events-none so it can never block
-// clicks; it ends off-screen right and stays out of the way.
-function PageWipe() {
-  const location = useLocation();
-
-  return (
-    <motion.div
-      key={location.pathname}
-      className="pointer-events-none fixed inset-0 z-[55] border-r-2 border-blue-400/70 bg-gradient-to-r from-blue-600/25 via-slate-950/85 to-violet-600/25 backdrop-blur-xl"
-      initial={{ x: "-100%" }}
-      animate={{ x: "100%" }}
-      transition={{ duration: 0.65, ease: "easeInOut" }}
-    />
-  );
-}
-
 function App() {
   const { user } = useAuth();
   const location = useLocation();
 
+  // Direction of the current navigation, derived during render from
+  // the previous route: +1 forward (later in the sidebar), -1 back,
+  // 0 when the order is unknown (plain fade).
+  const [navState, setNavState] = useState({
+    pathname: location.pathname,
+    direction: 0,
+  });
+  if (navState.pathname !== location.pathname) {
+    const prevIdx = routeIndex(navState.pathname);
+    const nextIdx = routeIndex(location.pathname);
+    const direction =
+      prevIdx !== null && nextIdx !== null && prevIdx !== nextIdx
+        ? nextIdx > prevIdx
+          ? 1
+          : -1
+        : 0;
+    setNavState({ pathname: location.pathname, direction });
+  }
+
   return (
     <>
       <NavigationProgress />
-      <PageWipe />
       <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         {/* Landing */}
@@ -126,7 +153,7 @@ function App() {
         <Route
           element={
             <ProtectedRoute>
-              <AnimatedPage>
+              <AnimatedPage direction={navState.direction}>
                 <AppLayout />
               </AnimatedPage>
             </ProtectedRoute>
