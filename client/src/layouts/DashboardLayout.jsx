@@ -27,8 +27,10 @@ const DashboardLayout = ({ children }) => {
   }, [dockExpanded]);
 
   // Top pill hides while scrolling down through content and slides
-  // back in when scrolling up. The content <section> is the scroll
-  // container (the window itself never scrolls).
+  // back in when scrolling up. The page grows with its content, so
+  // the WINDOW scrolls (the content <section> never scrolls on its
+  // own) — listen to window scroll, with the section handler kept
+  // as a fallback.
   const location = useLocation();
   const [pillHidden, setPillHidden] = useState(false);
   const lastScrollTop = useRef(0);
@@ -38,12 +40,22 @@ const DashboardLayout = ({ children }) => {
     lastScrollTop.current = 0;
   }, [location.pathname]);
 
-  const handleSectionScroll = (event) => {
-    const y = event.currentTarget.scrollTop;
+  const updateFromScrollY = (y) => {
     const last = lastScrollTop.current;
     if (y > last && y > 80) setPillHidden(true);
     else if (y < last) setPillHidden(false);
     lastScrollTop.current = y;
+  };
+
+  useEffect(() => {
+    const onWindowScroll = () => updateFromScrollY(window.scrollY);
+    window.addEventListener("scroll", onWindowScroll, { passive: true });
+    return () =>
+      window.removeEventListener("scroll", onWindowScroll);
+  }, []);
+
+  const handleSectionScroll = (event) => {
+    updateFromScrollY(event.currentTarget.scrollTop);
   };
 
   return (
