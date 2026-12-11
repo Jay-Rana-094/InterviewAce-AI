@@ -26,7 +26,11 @@ function AnimatedPage({ children }) {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
+      exit={{
+        opacity: 0,
+        y: -20,
+        transition: { duration: 0.2, ease: "easeInOut" },
+      }}
       transition={{
         duration: 0.35,
         ease: "easeInOut",
@@ -38,12 +42,48 @@ function AnimatedPage({ children }) {
   );
 }
 
+// Thin glowing progress bar that sweeps across the top on every
+// navigation. Remounts (and replays) whenever the route changes.
+function NavigationProgress() {
+  const location = useLocation();
+
+  return (
+    <motion.div
+      key={location.pathname}
+      className="fixed left-0 top-0 z-[60] h-[3px] bg-gradient-to-r from-blue-500 via-violet-500 to-cyan-400 shadow-[0_0_12px_rgba(59,130,246,0.8)]"
+      initial={{ width: "0%", opacity: 1 }}
+      animate={{ width: "100%", opacity: [1, 1, 0] }}
+      transition={{ duration: 0.8, ease: "easeInOut", times: [0, 0.8, 1] }}
+    />
+  );
+}
+
+// Glass curtain that sweeps left-to-right over the incoming page
+// on every navigation. Pointer-events-none so it can never block
+// clicks; it ends off-screen right and stays out of the way.
+function PageWipe() {
+  const location = useLocation();
+
+  return (
+    <motion.div
+      key={location.pathname}
+      className="pointer-events-none fixed inset-0 z-[55] border-r-2 border-blue-400/70 bg-gradient-to-r from-blue-600/25 via-slate-950/85 to-violet-600/25 backdrop-blur-xl"
+      initial={{ x: "-100%" }}
+      animate={{ x: "100%" }}
+      transition={{ duration: 0.65, ease: "easeInOut" }}
+    />
+  );
+}
+
 function App() {
   const { user } = useAuth();
   const location = useLocation();
 
   return (
-    <AnimatePresence mode="wait">
+    <>
+      <NavigationProgress />
+      <PageWipe />
+      <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         {/* Landing */}
 
@@ -182,6 +222,7 @@ function App() {
         />
       </Routes>
     </AnimatePresence>
+    </>
   );
 }
 
