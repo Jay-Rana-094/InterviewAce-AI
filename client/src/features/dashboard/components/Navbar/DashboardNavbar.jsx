@@ -44,8 +44,12 @@ const DashboardNavbar = () => {
 
         <div className="h-6 w-px shrink-0 bg-white/10" />
 
-        <div className="group relative shrink-0">
-          <div className="h-9 w-9 overflow-hidden rounded-full border border-slate-700">
+        <button
+          onClick={() => navigate("/profile")}
+          title="Profile"
+          className="group relative shrink-0 cursor-pointer"
+        >
+          <div className="h-9 w-9 overflow-hidden rounded-full border border-slate-700 transition group-hover:border-blue-500">
             <img
               src={
                 user?.avatar ||
@@ -62,7 +66,7 @@ const DashboardNavbar = () => {
             {user?.name}
             {user?.email ? ` • ${user.email}` : ""}
           </span>
-        </div>
+        </button>
 
         <button
           onClick={handleLogout}
