@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardStats } from "@/services/analyticsService";
 import logo from "@/assets/images/logo3.jpeg";
 import {
   LayoutDashboard,
@@ -78,6 +80,20 @@ const menu = [
 
 const Sidebar = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuth();
+  const [level, setLevel] = useState(null);
+
+  // Real level from the dashboard stats (points from solved
+  // problems + completed interviews). Nothing renders until it
+  // loads, so no placeholder level ever flashes.
+  useEffect(() => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    getDashboardStats(userId)
+      .then((stats) => setLevel(stats.level || null))
+      .catch(() => {});
+  }, [user]);
 
   return (
     <aside
@@ -132,15 +148,24 @@ const Sidebar = () => {
       </div>
 
       <div className="mt-auto p-6">
-        {!collapsed && (
+        {!collapsed && level && (
           <>
             <p className="text-sm text-slate-400">
-              Level 4
+              Level {level.level}
             </p>
 
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
-              <div className="h-full w-3/4 rounded-full bg-blue-600"></div>
+              <div
+                className="h-full rounded-full bg-blue-600"
+                style={{ width: `${level.progress}%` }}
+              ></div>
             </div>
+
+            <p className="mt-2 text-xs text-slate-500">
+              {level.pointsToNextLevel > 0
+                ? `${level.pointsToNextLevel} pts to Level ${level.level + 1}`
+                : "Max level reached"}
+            </p>
           </>
         )}
       </div>

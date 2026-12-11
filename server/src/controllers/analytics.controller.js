@@ -59,6 +59,41 @@ export const getDashboardStats = async (req, res) => {
     const solved = progress?.solvedProblems || [];
     const dsaSolved = solved.length;
 
+    // Level from real activity only: Easy solve 1 pt, Medium 2,
+    // Hard 3, completed interview 10. Bands are cumulative point
+    // thresholds for Levels 1-10; the bar is progress to the
+    // next level. Nothing here is hardcoded per user.
+    const DIFFICULTY_POINTS = { Easy: 1, Medium: 2, Hard: 3 };
+    const LEVEL_THRESHOLDS = [0, 10, 30, 60, 100, 150, 220, 300, 400, 500];
+
+    const points =
+      solved.reduce(
+        (sum, problem) =>
+          sum + (DIFFICULTY_POINTS[problem.difficulty] || 0),
+        0
+      ) +
+      interviews * 10;
+
+    let levelIndex = 0;
+    for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) {
+      if (points >= LEVEL_THRESHOLDS[i]) levelIndex = i;
+    }
+
+    const levelFloor = LEVEL_THRESHOLDS[levelIndex];
+    const nextLevelFloor = LEVEL_THRESHOLDS[levelIndex + 1];
+    const level = {
+      level: levelIndex + 1,
+      points,
+      pointsToNextLevel:
+        nextLevelFloor === undefined ? 0 : nextLevelFloor - points,
+      progress:
+        nextLevelFloor === undefined
+          ? 100
+          : Math.round(
+              ((points - levelFloor) / (nextLevelFloor - levelFloor)) * 100
+            ),
+    };
+
     // Days with any activity: a completed interview or a solved problem.
     const activeDays = new Set();
 
@@ -269,6 +304,7 @@ export const getDashboardStats = async (req, res) => {
       dsaSolved,
       averageScore,
       streak,
+      level,
       todayInterviews,
       dailyGoal: 2,
       weeklyActivity,
