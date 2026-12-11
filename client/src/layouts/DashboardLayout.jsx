@@ -29,8 +29,17 @@ const DashboardLayout = ({ children }) => {
     <div className="relative flex min-h-screen bg-slate-950 text-white">
       {/* Subtle aurora glow for the floating dock and pill to float over */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl" />
-        <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-violet-600/10 blur-3xl" />
+        <div className="animate-aurora-slow absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl" />
+        <div className="animate-aurora-slower absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-violet-600/10 blur-3xl" />
+        <div
+          className="bg-grid-faint absolute inset-0 opacity-60"
+          style={{
+            maskImage:
+              "radial-gradient(ellipse at center, black 30%, transparent 75%)",
+            WebkitMaskImage:
+              "radial-gradient(ellipse at center, black 30%, transparent 75%)",
+          }}
+        />
       </div>
 
       <Sidebar

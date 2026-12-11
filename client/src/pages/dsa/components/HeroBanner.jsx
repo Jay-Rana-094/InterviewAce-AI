@@ -27,7 +27,7 @@ const HeroBanner = () => {
 
           </div>
 
-          <h1 className="text-5xl font-black leading-tight text-white">
+          <h1 className="font-display text-5xl font-black leading-tight text-white">
 
             Become Placement Ready
 

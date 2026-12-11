@@ -7,11 +7,12 @@ const ResumeSection = () => {
       initial={{ opacity: 0, y: 25 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-xl"
+      className="glass-card glass-card-hover p-8"
     >
       <div className="mb-8">
 
-        <h2 className="text-3xl font-bold text-white">
+        <p className="micro-label">Resume</p>
+        <h2 className="mt-1 font-display text-3xl font-bold text-white">
           Resume & ATS Analysis
         </h2>
 

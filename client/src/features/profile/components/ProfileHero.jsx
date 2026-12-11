@@ -38,7 +38,7 @@ const ProfileHero = ({
 
             <div className="pb-1">
 
-              <h1 className="text-4xl font-bold text-white">
+              <h1 className="font-display text-4xl font-bold text-white">
                 {user?.name}
               </h1>
 

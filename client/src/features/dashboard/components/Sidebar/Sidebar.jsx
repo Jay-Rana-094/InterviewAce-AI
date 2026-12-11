@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardStats } from "@/services/analyticsService";
 import logo from "@/assets/images/logo3.jpeg";
@@ -210,10 +211,12 @@ const Sidebar = ({ expanded, onToggle }) => {
                   Level {level.level}
                 </p>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
-                  <div
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${level.progress}%` }}
+                    transition={{ duration: 0.8, ease: "easeOut" }}
                     className="h-full rounded-full bg-blue-600"
-                    style={{ width: `${level.progress}%` }}
-                  ></div>
+                  />
                 </div>
                 <p className="mt-2 text-xs text-slate-500">
                   {level.pointsToNextLevel > 0

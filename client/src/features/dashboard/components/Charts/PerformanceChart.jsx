@@ -30,8 +30,9 @@ const PerformanceChart = () => {
   const hasInterviews = (stats?.interviews || 0) > 0;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <h2 className="mb-6 text-xl font-semibold text-white">
+    <div className="glass-card glass-card-hover p-6">
+      <p className="micro-label">Analytics</p>
+      <h2 className="mb-6 mt-1 font-display text-xl font-semibold text-white">
         Weekly Interview Score
       </h2>
 

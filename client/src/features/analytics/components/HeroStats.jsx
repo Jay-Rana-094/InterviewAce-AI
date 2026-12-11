@@ -46,7 +46,7 @@ const HeroStats = ({ stats }) => {
               {item.title}
             </h3>
 
-            <h1 className="mt-2 text-4xl font-bold text-white">
+            <h1 className="mt-2 font-mono text-4xl font-bold text-white">
               {item.value}
             </h1>
           </div>

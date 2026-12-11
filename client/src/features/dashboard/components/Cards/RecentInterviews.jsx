@@ -19,8 +19,9 @@ const RecentInterviews = () => {
   const interviews = stats?.recentInterviews || [];
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <h2 className="mb-6 text-2xl font-bold">
+    <div className="glass-card glass-card-hover p-6">
+      <p className="micro-label">History</p>
+      <h2 className="mb-6 mt-1 font-display text-2xl font-bold">
         Recent Interviews
       </h2>
 
@@ -29,7 +30,7 @@ const RecentInterviews = () => {
           {interviews.map((item) => (
             <div
               key={`${item.company}-${item.role}-${item.completedAt}`}
-              className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-5"
+              className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] p-5"
             >
               <div>
                 <h3 className="font-semibold">
@@ -41,7 +42,7 @@ const RecentInterviews = () => {
                 </p>
               </div>
 
-              <span className="rounded-full bg-blue-600 px-4 py-2">
+              <span className="rounded-full bg-blue-600 px-4 py-2 font-mono">
                 {item.overallScore}%
               </span>
             </div>

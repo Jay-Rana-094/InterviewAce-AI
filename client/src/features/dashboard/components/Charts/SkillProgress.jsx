@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardStats } from "@/services/analyticsService";
 
@@ -47,8 +48,9 @@ const SkillProgress = () => {
     progress.problemSolving === null;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <h2 className="mb-6 text-xl font-semibold">
+    <div className="glass-card glass-card-hover p-6">
+      <p className="micro-label">Skills</p>
+      <h2 className="mb-6 mt-1 font-display text-xl font-semibold">
         Skill Progress
       </h2>
 
@@ -58,14 +60,14 @@ const SkillProgress = () => {
             <div className="mb-2 flex justify-between">
               <span>{skill.title}</span>
 
-              <span>{skill.value}%</span>
+              <span className="font-mono">{skill.value}%</span>
             </div>
 
-            <div className="h-3 rounded-full bg-slate-800">
-              <div
-                style={{
-                  width: `${skill.value}%`,
-                }}
+            <div className="h-3 overflow-hidden rounded-full bg-slate-800">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${skill.value}%` }}
+                transition={{ duration: 0.8, ease: "easeOut" }}
                 className="h-full rounded-full bg-blue-600"
               />
             </div>

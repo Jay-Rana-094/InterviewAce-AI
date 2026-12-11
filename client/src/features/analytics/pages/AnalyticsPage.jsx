@@ -63,7 +63,7 @@ const AnalyticsPage = () => {
 
       <div className="rounded-3xl bg-linear-to-r from-blue-600 via-indigo-600 to-purple-700 p-10">
 
-        <h1 className="text-4xl font-bold text-white">
+        <h1 className="font-display text-4xl font-bold text-white">
           Analytics Dashboard
         </h1>
 

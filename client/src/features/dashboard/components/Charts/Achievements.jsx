@@ -53,8 +53,9 @@ const Achievements = () => {
   const earned = BADGE_RULES.filter((badge) => badge.earned(stats));
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <h2 className="mb-6 text-xl font-semibold">
+    <div className="glass-card glass-card-hover p-6">
+      <p className="micro-label">Milestones</p>
+      <h2 className="mb-6 mt-1 font-display text-xl font-semibold">
         Achievements
       </h2>
 
@@ -66,7 +67,7 @@ const Achievements = () => {
             return (
               <div
                 key={item.title}
-                className="rounded-xl border border-slate-800 bg-slate-950 p-5"
+                className="rounded-xl border border-white/10 bg-white/[0.03] p-5"
               >
                 <Icon
                   className={`${item.color} mb-4`}

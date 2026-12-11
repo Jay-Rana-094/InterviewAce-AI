@@ -20,8 +20,9 @@ const ActivityTimeline = () => {
   const activity = stats?.recentActivity || [];
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-      <h2 className="mb-6 text-xl font-semibold">
+    <div className="glass-card glass-card-hover p-6">
+      <p className="micro-label">Activity</p>
+      <h2 className="mb-6 mt-1 font-display text-xl font-semibold">
         Recent Activity
       </h2>
 

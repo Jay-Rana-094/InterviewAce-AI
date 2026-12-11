@@ -38,7 +38,7 @@ const DashboardNavbar = () => {
   return (
     <header className="pointer-events-none fixed left-1/2 top-4 z-40 flex -translate-x-1/2">
       <div className="pointer-events-auto flex h-14 max-w-[calc(100vw-2rem)] items-center gap-4 rounded-full border border-white/10 bg-slate-900/70 px-5 shadow-2xl shadow-black/50 backdrop-blur-xl">
-        <h1 className="truncate text-base font-bold text-white">
+        <h1 className="truncate font-display text-base font-bold text-white">
           {getPageTitle(location.pathname)}
         </h1>
 

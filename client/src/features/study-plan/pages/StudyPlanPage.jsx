@@ -158,7 +158,7 @@ const StudyPlanPage = () => {
     return (
       <div className="space-y-10">
         <div className="rounded-3xl bg-linear-to-r from-emerald-600 via-teal-600 to-cyan-700 p-10">
-          <h1 className="text-4xl font-bold text-white">
+          <h1 className="font-display text-4xl font-bold text-white">
             Your Preparation Roadmap
           </h1>
 
@@ -250,7 +250,7 @@ const StudyPlanPage = () => {
   return (
     <div className="space-y-10">
       <div className="rounded-3xl bg-linear-to-r from-emerald-600 via-teal-600 to-cyan-700 p-10">
-        <h1 className="text-4xl font-bold text-white">
+        <h1 className="font-display text-4xl font-bold text-white">
           {plan.company} — {plan.role}
         </h1>
 
