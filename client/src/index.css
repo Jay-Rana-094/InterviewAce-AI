@@ -129,3 +129,11 @@ body {
     transform: translateX(-50%);
   }
 }
+/* Native <select> dropdowns: the popup list ignores the select's
+   translucent background, so options render white-on-white and are
+   unreadable. Force dark options app-wide (Interview Setup role /
+   experience / difficulty / type / questions, Profile, Settings). */
+select option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
