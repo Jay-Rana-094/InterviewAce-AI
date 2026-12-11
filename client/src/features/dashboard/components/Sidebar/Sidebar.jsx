@@ -14,6 +14,8 @@ import {
   FileText,
   User,
   Settings,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react";
 
 import SidebarItem from "./SidebarItem";
@@ -83,54 +85,57 @@ const LevelRing = ({ level }) => {
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <div className="group relative flex items-center justify-center">
-      <div className="relative h-11 w-11">
-        <svg
-          width="44"
-          height="44"
-          viewBox="0 0 44 44"
-          className="-rotate-90"
-        >
-          <circle
-            cx="22"
-            cy="22"
-            r={radius}
-            fill="none"
-            stroke="#1e293b"
-            strokeWidth="3"
-          />
-          <circle
-            cx="22"
-            cy="22"
-            r={radius}
-            fill="none"
-            stroke="#2563eb"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={
-              circumference * (1 - level.progress / 100)
-            }
-          />
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-white">
-          {level.level}
-        </span>
-      </div>
-
-      <span className="pointer-events-none absolute left-full ml-4 whitespace-nowrap rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
-        Level {level.level} — {level.points} pts
-        {level.pointsToNextLevel > 0
-          ? ` • ${level.pointsToNextLevel} pts to Level ${level.level + 1}`
-          : " • Max level"}
+    <div className="relative flex h-11 w-11 items-center justify-center">
+      <svg
+        width="44"
+        height="44"
+        viewBox="0 0 44 44"
+        className="absolute inset-0 -rotate-90"
+      >
+        <circle
+          cx="22"
+          cy="22"
+          r={radius}
+          fill="none"
+          stroke="#1e293b"
+          strokeWidth="3"
+        />
+        <circle
+          cx="22"
+          cy="22"
+          r={radius}
+          fill="none"
+          stroke="#2563eb"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={
+            circumference * (1 - level.progress / 100)
+          }
+        />
+      </svg>
+      <span className="relative text-xs font-bold text-white">
+        {level.level}
       </span>
     </div>
   );
 };
 
-const Sidebar = () => {
+const Sidebar = ({ expanded, onToggle }) => {
   const { user } = useAuth();
   const [level, setLevel] = useState(null);
+  // Tooltip rendered as a fixed element outside the dock, so the
+  // dock's scroll container can never clip it. { text, top }.
+  // Only used while collapsed — expanded shows real labels.
+  const [tooltip, setTooltip] = useState(null);
+
+  const showTooltip = (text) => (event) => {
+    if (expanded) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTooltip({ text, top: rect.top + rect.height / 2 });
+  };
+
+  const hideTooltip = () => setTooltip(null);
 
   // Real level from the dashboard stats (points from solved
   // problems + completed interviews). Nothing renders until it
@@ -144,29 +149,123 @@ const Sidebar = () => {
       .catch(() => {});
   }, [user]);
 
+  const levelTooltip = level
+    ? `Level ${level.level} — ${level.points} pts${
+        level.pointsToNextLevel > 0
+          ? ` • ${level.pointsToNextLevel} pts to Level ${level.level + 1}`
+          : " • Max level"
+      }`
+    : null;
+
   return (
-    <aside className="fixed left-4 top-1/2 z-40 flex max-h-[calc(100vh-2rem)] -translate-y-1/2 flex-col items-center gap-1.5 overflow-y-auto rounded-full border border-white/10 bg-slate-900/70 px-2 py-3 shadow-2xl shadow-black/50 backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <img
-        src={logo}
-        alt="InterviewAce AI"
-        className="mb-1 h-10 w-10 rounded-full object-cover ring-2 ring-blue-600/40"
-      />
+    <>
+      <aside
+        className={`fixed left-4 top-1/2 z-40 flex max-h-[calc(100vh-2rem)] -translate-y-1/2 flex-col gap-1.5 overflow-y-auto border border-white/10 bg-slate-900/70 shadow-2xl shadow-black/50 backdrop-blur-xl transition-all duration-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          expanded
+            ? "w-64 items-stretch rounded-3xl px-3 py-4"
+            : "items-center rounded-full px-2 py-3"
+        }`}
+      >
+        <div
+          onMouseEnter={showTooltip("InterviewAce AI")}
+          onMouseLeave={hideTooltip}
+          className={`flex items-center gap-3 ${
+            expanded ? "px-1 pb-1" : "mb-1"
+          }`}
+        >
+          <img
+            src={logo}
+            alt="InterviewAce AI"
+            className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-blue-600/40"
+          />
+          {expanded && (
+            <span className="truncate text-base font-bold text-white">
+              InterviewAce AI
+            </span>
+          )}
+        </div>
 
-      <div className="h-px w-8 bg-white/10" />
+        <div className={`h-px bg-white/10 ${expanded ? "w-full" : "w-8"}`} />
 
-      {menu.map((item) => (
-        <SidebarItem key={item.title} {...item} />
-      ))}
-
-      {level && (
-        <>
-          <div className="mt-1 h-px w-8 bg-white/10" />
-          <div className="mt-1">
-            <LevelRing level={level} />
+        {menu.map((item) => (
+          <div
+            key={item.title}
+            onMouseEnter={showTooltip(item.title)}
+            onMouseLeave={hideTooltip}
+          >
+            <SidebarItem {...item} expanded={expanded} />
           </div>
-        </>
+        ))}
+
+        {level && (
+          <>
+            <div
+              className={`mt-1 h-px bg-white/10 ${
+                expanded ? "w-full" : "w-8"
+              }`}
+            />
+            {expanded ? (
+              <div className="px-2 pb-1 pt-2">
+                <p className="text-sm text-slate-400">
+                  Level {level.level}
+                </p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-blue-600"
+                    style={{ width: `${level.progress}%` }}
+                  ></div>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {level.pointsToNextLevel > 0
+                    ? `${level.pointsToNextLevel} pts to Level ${level.level + 1}`
+                    : "Max level reached"}
+                </p>
+              </div>
+            ) : (
+              <div
+                className="mt-1"
+                onMouseEnter={showTooltip(levelTooltip)}
+                onMouseLeave={hideTooltip}
+              >
+                <LevelRing level={level} />
+              </div>
+            )}
+          </>
+        )}
+
+        <div
+          className={`mt-1 h-px bg-white/10 ${
+            expanded ? "w-full" : "w-8"
+          }`}
+        />
+        <button
+          onClick={onToggle}
+          onMouseEnter={showTooltip(expanded ? "Collapse" : "Expand")}
+          onMouseLeave={hideTooltip}
+          className={
+            expanded
+              ? "mt-1 flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-slate-400 transition hover:bg-white/5 hover:text-white"
+              : "mt-1 flex h-11 w-11 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/5 hover:text-white"
+          }
+        >
+          {expanded ? (
+            <ChevronsLeft size={20} className="shrink-0" />
+          ) : (
+            <ChevronsRight size={20} />
+          )}
+          {expanded && <span className="font-medium">Collapse</span>}
+        </button>
+      </aside>
+
+      {tooltip && !expanded && (
+        <div
+          className="pointer-events-none fixed left-[84px] z-50 -translate-y-1/2 whitespace-nowrap rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-medium text-white shadow-xl"
+          style={{ top: tooltip.top }}
+        >
+          {tooltip.text}
+        </div>
       )}
-    </aside>
+    </>
   );
 };
 
