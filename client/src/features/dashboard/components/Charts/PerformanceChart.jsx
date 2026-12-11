@@ -37,7 +37,11 @@ const PerformanceChart = () => {
         Weekly Interview Score
       </h2>
 
-      {!hasInterviews ? (
+      {!stats ? (
+        <div className="flex h-80 items-center justify-center">
+          <p className="text-slate-400">Loading your scores…</p>
+        </div>
+      ) : !hasInterviews ? (
         <div className="flex h-80 items-center justify-center">
           <p className="text-slate-400">
             No interviews yet — take your first mock interview to see
@@ -116,7 +120,16 @@ const PerformanceChart = () => {
                 stroke="url(#scoreStroke)"
                 strokeWidth={4}
                 filter="url(#lineGlow)"
-                dot={false}
+                // Dots must stay on: with a single interview the week
+                // has exactly one point, and a line alone cannot draw
+                // it — dot={false} made the whole chart invisible.
+                dot={{
+                  r: 5,
+                  fill: "#22D3EE",
+                  stroke: "#020617",
+                  strokeWidth: 2,
+                  filter: "url(#lineGlow)",
+                }}
                 activeDot={{
                   r: 6,
                   fill: "#22D3EE",
