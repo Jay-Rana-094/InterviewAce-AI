@@ -5,13 +5,19 @@ import CoachChatWidget from "@/features/dashboard/components/Coach/CoachChatWidg
 
 const DashboardLayout = ({ children }) => {
   return (
-    <div className="flex min-h-screen bg-slate-950 text-white">
+    <div className="relative flex min-h-screen bg-slate-950 text-white">
+      {/* Subtle aurora glow for the floating dock and pill to float over */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl" />
+        <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-violet-600/10 blur-3xl" />
+      </div>
+
       <Sidebar />
 
-      <div className="flex flex-1 flex-col">
+      <div className="relative z-10 flex flex-1 flex-col pl-20 sm:pl-24">
         <DashboardNavbar />
 
-        <main className="flex flex-1 overflow-hidden">
+        <main className="flex flex-1 overflow-hidden pt-20">
           <section className="flex-1 overflow-y-auto p-8">
             {children}
           </section>

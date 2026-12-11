@@ -1,9 +1,33 @@
-import { LogOut, User } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+
+// Page title from the real route, instead of a hardcoded label.
+const getPageTitle = (pathname) => {
+  if (pathname === "/dashboard") return "Dashboard";
+  if (pathname === "/interviews") return "AI Interviews";
+  if (pathname === "/interview/setup") return "Interview Setup";
+  if (pathname.startsWith("/interview/")) return "Interview Session";
+  if (pathname.startsWith("/workspace/")) return "Coding Workspace";
+  if (pathname.startsWith("/dsa/topic/"))
+    return decodeURIComponent(pathname.split("/").pop());
+  if (pathname === "/dsa") return "DSA Practice";
+  if (pathname.startsWith("/companies/"))
+    return decodeURIComponent(pathname.split("/").pop());
+  if (pathname === "/companies") return "Companies";
+  if (pathname === "/hr-questions") return "HR Questions";
+  if (pathname === "/resume-interview") return "Resume Interview";
+  if (pathname === "/study-plan") return "Study Roadmap";
+  if (pathname === "/analytics") return "Analytics";
+  if (pathname === "/reports") return "Reports";
+  if (pathname === "/profile") return "Profile";
+  if (pathname === "/settings") return "Settings";
+  return "InterviewAce AI";
+};
 
 const DashboardNavbar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logoutUser } = useAuth();
 
   const handleLogout = () => {
@@ -12,24 +36,16 @@ const DashboardNavbar = () => {
   };
 
   return (
-    <header className="h-20 border-b border-slate-800 bg-slate-950 px-8 flex items-center justify-between">
-
-      <div>
-        <h1 className="text-2xl font-bold text-white">
-          Dashboard
+    <header className="pointer-events-none fixed left-1/2 top-4 z-40 flex -translate-x-1/2">
+      <div className="pointer-events-auto flex h-14 max-w-[calc(100vw-2rem)] items-center gap-4 rounded-full border border-white/10 bg-slate-900/70 px-5 shadow-2xl shadow-black/50 backdrop-blur-xl">
+        <h1 className="truncate text-base font-bold text-white">
+          {getPageTitle(location.pathname)}
         </h1>
 
-        <p className="text-slate-400 text-sm">
-          Welcome back, {user?.name}
-        </p>
-      </div>
+        <div className="h-6 w-px shrink-0 bg-white/10" />
 
-      <div className="flex items-center gap-5">
-
-        <div className="flex items-center gap-3">
-
-          <div className="h-10 w-10 overflow-hidden rounded-full border border-slate-700">
-
+        <div className="group relative shrink-0">
+          <div className="h-9 w-9 overflow-hidden rounded-full border border-slate-700">
             <img
               src={
                 user?.avatar ||
@@ -40,31 +56,22 @@ const DashboardNavbar = () => {
               alt={user?.name}
               className="h-full w-full object-cover"
             />
-
           </div>
 
-          <div>
-            <h3 className="text-white font-semibold">
-              {user?.name}
-            </h3>
-
-            <p className="text-slate-400 text-xs">
-              {user?.email}
-            </p>
-          </div>
-
+          <span className="pointer-events-none absolute right-0 top-full mt-3 whitespace-nowrap rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
+            {user?.name}
+            {user?.email ? ` • ${user.email}` : ""}
+          </span>
         </div>
 
         <button
           onClick={handleLogout}
-          className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-white hover:bg-red-700 transition"
+          title="Logout"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-600/20 hover:text-red-400"
         >
           <LogOut size={18} />
-          Logout
         </button>
-
       </div>
-
     </header>
   );
 };

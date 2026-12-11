@@ -14,8 +14,6 @@ import {
   FileText,
   User,
   Settings,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 import SidebarItem from "./SidebarItem";
@@ -78,8 +76,59 @@ const menu = [
   },
 ];
 
+// Small progress ring around the level number, fed by the real
+// level from the dashboard stats.
+const LevelRing = ({ level }) => {
+  const radius = 17;
+  const circumference = 2 * Math.PI * radius;
+
+  return (
+    <div className="group relative flex items-center justify-center">
+      <div className="relative h-11 w-11">
+        <svg
+          width="44"
+          height="44"
+          viewBox="0 0 44 44"
+          className="-rotate-90"
+        >
+          <circle
+            cx="22"
+            cy="22"
+            r={radius}
+            fill="none"
+            stroke="#1e293b"
+            strokeWidth="3"
+          />
+          <circle
+            cx="22"
+            cy="22"
+            r={radius}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={
+              circumference * (1 - level.progress / 100)
+            }
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-white">
+          {level.level}
+        </span>
+      </div>
+
+      <span className="pointer-events-none absolute left-full ml-4 whitespace-nowrap rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-xl transition-opacity duration-200 group-hover:opacity-100">
+        Level {level.level} — {level.points} pts
+        {level.pointsToNextLevel > 0
+          ? ` • ${level.pointsToNextLevel} pts to Level ${level.level + 1}`
+          : " • Max level"}
+      </span>
+    </div>
+  );
+};
+
 const Sidebar = () => {
-  const [collapsed, setCollapsed] = useState(false);
   const { user } = useAuth();
   const [level, setLevel] = useState(null);
 
@@ -96,79 +145,27 @@ const Sidebar = () => {
   }, [user]);
 
   return (
-    <aside
-      className={`${collapsed ? "w-24" : "w-72"
-        } bg-slate-950 border-r border-slate-800 transition-all duration-300 flex flex-col`}
-    >
-      <div className="flex items-center justify-between p-6">
-        {!collapsed && (
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-3">
-              <img
-                src={logo}
-                alt="InterviewAce AI"
-                className="h-12 w-12 object-contain"
-              />
+    <aside className="fixed left-4 top-1/2 z-40 flex max-h-[calc(100vh-2rem)] -translate-y-1/2 flex-col items-center gap-1.5 overflow-y-auto rounded-full border border-white/10 bg-slate-900/70 px-2 py-3 shadow-2xl shadow-black/50 backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <img
+        src={logo}
+        alt="InterviewAce AI"
+        className="mb-1 h-10 w-10 rounded-full object-cover ring-2 ring-blue-600/40"
+      />
 
-              <div>
-                <h1 className="text-xl font-bold text-white">
-                  InterviewAce AI
-                </h1>
+      <div className="h-px w-8 bg-white/10" />
 
-                <p className="text-xs text-slate-400">
-                  Ace Every Interview
-                </p>
-              </div>
-            </div>
+      {menu.map((item) => (
+        <SidebarItem key={item.title} {...item} />
+      ))}
 
-           
+      {level && (
+        <>
+          <div className="mt-1 h-px w-8 bg-white/10" />
+          <div className="mt-1">
+            <LevelRing level={level} />
           </div>
-        )}
-
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="rounded-lg p-2 hover:bg-slate-800"
-        >
-          {collapsed ? (
-            <ChevronRight />
-          ) : (
-            <ChevronLeft />
-          )}
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-2 px-3">
-        {menu.map((item) => (
-          <SidebarItem
-            key={item.title}
-            {...item}
-            collapsed={collapsed}
-          />
-        ))}
-      </div>
-
-      <div className="mt-auto p-6">
-        {!collapsed && level && (
-          <>
-            <p className="text-sm text-slate-400">
-              Level {level.level}
-            </p>
-
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
-              <div
-                className="h-full rounded-full bg-blue-600"
-                style={{ width: `${level.progress}%` }}
-              ></div>
-            </div>
-
-            <p className="mt-2 text-xs text-slate-500">
-              {level.pointsToNextLevel > 0
-                ? `${level.pointsToNextLevel} pts to Level ${level.level + 1}`
-                : "Max level reached"}
-            </p>
-          </>
-        )}
-      </div>
+        </>
+      )}
     </aside>
   );
 };
