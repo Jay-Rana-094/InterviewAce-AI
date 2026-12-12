@@ -28,14 +28,14 @@ const ATSReport = ({ children }) => {
               />
 
               <h1 className="text-4xl font-bold text-white">
-                AI ATS Report
+                ATS Report
               </h1>
 
             </div>
 
             <p className="max-w-2xl text-blue-100">
-              Your resume has been evaluated using AI-powered
-              Applicant Tracking System analysis.
+              Your resume has been evaluated for keyword coverage,
+              structure, and measurable impact.
             </p>
 
           </div>

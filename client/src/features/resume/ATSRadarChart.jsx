@@ -25,6 +25,16 @@ const ATSRadarChart = ({ analysis }) => {
       subject: "Experience",
       score: analysis.experienceScore,
     },
+    /* Own-NLP analyses add a Projects axis; older stored AI analyses
+       don't have one, so it is omitted when absent. */
+    ...(analysis.projectsScore != null
+      ? [
+          {
+            subject: "Projects",
+            score: analysis.projectsScore,
+          },
+        ]
+      : []),
     {
       subject: "ATS",
       score: analysis.atsScore,

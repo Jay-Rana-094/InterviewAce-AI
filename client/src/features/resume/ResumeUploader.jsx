@@ -6,12 +6,14 @@ import {
     FileText,
     Trash2,
     CheckCircle,
+    Target,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
 import {
     uploadResume,
     deleteResume,
+    matchJobDescription,
 } from "@/api/resume.api";
 
 const ResumeUploader = () => {
@@ -25,6 +27,11 @@ const ResumeUploader = () => {
 
     const [analysis, setAnalysis] =
         useState(null);
+
+    const [jobDescription, setJobDescription] =
+        useState("");
+
+    const [matching, setMatching] = useState(false);
 
     const handleFileChange = (e) => {
         const selected = e.target.files[0];
@@ -73,6 +80,37 @@ const ResumeUploader = () => {
         }
     };
 
+    const handleJdMatch = async () => {
+        if (!jobDescription.trim()) {
+            toast.error("Paste a job description first.");
+            return;
+        }
+
+        try {
+            setMatching(true);
+
+            const res = await matchJobDescription(
+                user._id || user.id,
+                jobDescription
+            );
+
+            setUploadedResume(res.resume);
+
+            setAnalysis(res.analysis);
+
+            toast.success("Job description matched!");
+        } catch (err) {
+            console.error(err);
+
+            toast.error(
+                err.response?.data?.message ||
+                "JD matching failed."
+            );
+        } finally {
+            setMatching(false);
+        }
+    };
+
     const removeResume = async () => {
         if (!uploadedResume) {
             setFile(null);
@@ -83,6 +121,8 @@ const ResumeUploader = () => {
             await deleteResume(uploadedResume.filename);
 
             setUploadedResume(null);
+
+            setAnalysis(null);
 
             setFile(null);
 
@@ -230,6 +270,74 @@ const ResumeUploader = () => {
                 <div className="mt-10">
                     <ATSDashboard analysis={analysis} />
                 </div>
+            )}
+
+            {analysis && (
+                <motion.div
+                    initial={{
+                        opacity: 0,
+                        y: 20,
+                    }}
+                    animate={{
+                        opacity: 1,
+                        y: 0,
+                    }}
+                    transition={{
+                        duration: 0.4,
+                    }}
+                    className="mt-10 rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-xl"
+                >
+                    <div className="mb-6 flex items-center gap-3">
+
+                        <Target
+                            size={28}
+                            className="text-violet-400"
+                        />
+
+                        <div>
+
+                            <h2 className="text-2xl font-bold text-white">
+                                Match Against a Job
+                            </h2>
+
+                            <p className="text-slate-400">
+                                Paste a job description and our NLP
+                                engine scores your resume against
+                                exactly what it asks for.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                    <textarea
+                        value={jobDescription}
+                        onChange={(e) =>
+                            setJobDescription(e.target.value)
+                        }
+                        rows={6}
+                        placeholder="Paste the job description here..."
+                        className="w-full resize-y rounded-2xl border border-slate-700 bg-slate-800 p-4 text-white placeholder-slate-500 outline-none transition focus:border-violet-500"
+                    />
+
+                    <button
+                        onClick={handleJdMatch}
+                        disabled={matching}
+                        className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-violet-600 py-4 text-lg font-semibold text-white transition hover:bg-violet-700 disabled:opacity-60"
+                    >
+                        {matching ? (
+                            <>
+                                <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                Matching...
+                            </>
+                        ) : (
+                            <>
+                                <Target />
+                                Match Against This Job
+                            </>
+                        )}
+                    </button>
+                </motion.div>
             )}
         </motion.div>
     );

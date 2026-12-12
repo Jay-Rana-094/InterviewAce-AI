@@ -34,3 +34,19 @@ export const deleteResume = async (filename) => {
 
   return response.data;
 };
+
+/* ---------------- JD Match ---------------- */
+
+/*
+ * Re-run the own-NLP analysis on the stored resume, matched against a
+ * specific job description. Returns { success, resume, analysis } —
+ * the same shape as uploadResume.
+ */
+export const matchJobDescription = async (userId, jobDescription) => {
+  const response = await API.post("/resume/jd-match", {
+    userId,
+    jobDescription,
+  });
+
+  return response.data;
+};

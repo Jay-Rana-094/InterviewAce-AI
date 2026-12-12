@@ -57,6 +57,7 @@ const ScoreProgress = ({
   keywordScore,
   formatScore,
   experienceScore,
+  projectsScore,
 }) => {
   return (
     <motion.div
@@ -102,6 +103,16 @@ const ScoreProgress = ({
           score={experienceScore}
           color="bg-purple-500"
         />
+
+        {/* Own-NLP analyses include a projects score; older stored
+            AI analyses don't, so the bar hides when it's absent. */}
+        {projectsScore != null && (
+          <ProgressItem
+            title="Projects"
+            score={projectsScore}
+            color="bg-cyan-500"
+          />
+        )}
 
       </div>
     </motion.div>

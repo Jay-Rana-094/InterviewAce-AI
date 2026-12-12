@@ -7,13 +7,115 @@ import KeywordAnalysis from "./KeywordAnalysis";
 import ResumeInsights from "./ResumeInsights";
 import SummaryCard from "./AISummaryCard";
 import downloadATSReport from "./utils/downloadATSReport";
-import { Download } from "lucide-react";
+import { Download, Cpu, Sparkles, Target } from "lucide-react";
+
+/*
+ * Which engine produced this analysis. Old stored analyses (pre-NLP)
+ * have no engine field and show no badge, rendering as before.
+ */
+const EngineBadge = ({ engine }) => {
+    if (engine === "interviewace-nlp") {
+        return (
+            <span className="inline-flex items-center gap-2 rounded-full border border-violet-500/40 bg-violet-500/10 px-4 py-1.5 text-sm font-semibold text-violet-300">
+                <Cpu size={16} />
+                Analyzed by InterviewAce NLP
+            </span>
+        );
+    }
+
+    if (engine === "ai-fallback") {
+        return (
+            <span className="inline-flex items-center gap-2 rounded-full border border-slate-600/60 bg-slate-700/30 px-4 py-1.5 text-sm font-semibold text-slate-300">
+                <Sparkles size={16} />
+                AI analysis
+            </span>
+        );
+    }
+
+    return null;
+};
+
+/*
+ * JD match result. In-session analyses carry analysis.jdMatch
+ * ({ score, matchedKeywords, missingKeywords }); a stored resume
+ * carries jdMatchScore / jdMatchedKeywords / jdMissingKeywords.
+ * Accept either shape; render nothing when no match has been run.
+ */
+const JDMatchCard = ({ analysis }) => {
+    const score = analysis.jdMatch?.score ?? analysis.jdMatchScore;
+    if (score == null) return null;
+
+    const matched =
+        analysis.jdMatch?.matchedKeywords ??
+        analysis.jdMatchedKeywords ??
+        [];
+    const missing =
+        analysis.jdMatch?.missingKeywords ??
+        analysis.jdMissingKeywords ??
+        [];
+
+    const chip = (text, positive) => (
+        <span
+            key={text}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                positive
+                    ? "border border-green-500/30 bg-green-500/15 text-green-400"
+                    : "border border-amber-500/30 bg-amber-500/15 text-amber-400"
+            }`}
+        >
+            {text}
+        </span>
+    );
+
+    return (
+        <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <Target className="text-violet-400" size={28} />
+                    <h2 className="text-2xl font-bold text-white">
+                        Job Description Match
+                    </h2>
+                </div>
+
+                <span className="font-mono text-4xl font-bold text-violet-300">
+                    {score}%
+                </span>
+            </div>
+
+            {matched.length > 0 && (
+                <div className="mb-6">
+                    <p className="micro-label mb-3">
+                        You have these
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                        {matched.map((item) => chip(item, true))}
+                    </div>
+                </div>
+            )}
+
+            {missing.length > 0 && (
+                <div>
+                    <p className="micro-label mb-3">
+                        The job wants these
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                        {missing.map((item) => chip(item, false))}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
 
 const ATSDashboard = ({ analysis }) => {
     if (!analysis) return null;
 
     return (
         <ATSReport>
+
+            {/* Engine badge */}
+
+            <EngineBadge engine={analysis.engine} />
 
             {/* Hero */}
 
@@ -36,11 +138,16 @@ const ATSDashboard = ({ analysis }) => {
                 keywordScore={analysis.keywordScore}
                 formatScore={analysis.formatScore}
                 experienceScore={analysis.experienceScore}
+                projectsScore={analysis.projectsScore}
             />
 
             {/* Keywords */}
 
             <KeywordAnalysis analysis={analysis} />
+
+            {/* Job Description Match (when a JD was matched) */}
+
+            <JDMatchCard analysis={analysis} />
 
             {/* Resume Insights */}
 

@@ -17,8 +17,9 @@ const ResumeSection = () => {
         </h2>
 
         <p className="mt-2 text-slate-400">
-          Upload your resume to receive an AI-powered ATS evaluation,
-          keyword analysis, and personalized improvement suggestions.
+          Upload your resume to receive an ATS evaluation from our own
+          NLP engine, keyword analysis, and personalized improvement
+          suggestions.
         </p>
 
       </div>

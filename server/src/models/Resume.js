@@ -70,6 +70,36 @@ const resumeSchema = new mongoose.Schema(
             default: null,
         },
 
+        /* Own-NLP analyzer additions (null/empty on old AI analyses) */
+
+        projectsScore: {
+            type: Number,
+            default: null,
+        },
+
+        jdMatchScore: {
+            type: Number,
+            default: null,
+        },
+
+        jdMatchedKeywords: [
+            {
+                type: String,
+            },
+        ],
+
+        jdMissingKeywords: [
+            {
+                type: String,
+            },
+        ],
+
+        /* "interviewace-nlp" | "ai-fallback" | "" (pre-NLP analyses) */
+        engine: {
+            type: String,
+            default: "",
+        },
+
         matchedKeywords: [
             {
                 type: String,

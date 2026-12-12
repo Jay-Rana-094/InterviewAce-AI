@@ -6,6 +6,7 @@ import {
   uploadResume,
   deleteResume,
   generateResumePrep,
+  matchJobDescription,
 } from "../controllers/resume.controller.js";
 
 const router = express.Router();
@@ -37,6 +38,16 @@ Body: { userId }
 router.post(
   "/interview-prep",
   generateResumePrep
+);
+
+/*
+POST
+/api/resume/jd-match
+Body: { userId, jobDescription }
+*/
+router.post(
+  "/jd-match",
+  matchJobDescription
 );
 
 export default router;

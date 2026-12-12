@@ -7,6 +7,7 @@ import {
   analyzeResume,
   generateResumeInterviewPrep,
 } from "../services/ai.service.js";
+import { analyzeResumeLocal } from "../nlp/index.js";
 
 const extractResumeText = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -36,6 +37,77 @@ const extractResumeText = async (file) => {
   throw new Error("Unsupported file.");
 };
 
+/*
+ * Run the resume analysis.
+ *
+ * Primary path is our own dependency-free NLP engine
+ * (server/src/nlp) — instant, explainable, no external API. The AI
+ * analyzer stays only as a fallback if the local engine ever throws
+ * (e.g. unparseable text), tagged engine: "ai-fallback" so the UI can
+ * label it honestly. Both paths return the same shape; fields only the
+ * local engine produces are null on the fallback path.
+ */
+const runAnalysis = async (resumeText, jobDescription = "") => {
+  try {
+    return analyzeResumeLocal(resumeText, jobDescription);
+  } catch (localError) {
+    console.error(
+      "Local NLP analysis failed, falling back to AI:",
+      localError.message
+    );
+
+    const aiAnalysis = await analyzeResume(resumeText);
+
+    return {
+      ...aiAnalysis,
+      projectsScore: null,
+      toneScore: null,
+      readabilityScore: null,
+      jdMatch: null,
+      engine: "ai-fallback",
+    };
+  }
+};
+
+/* Map an analysis result onto the Resume document fields. */
+const analysisFields = (analysis) => ({
+  atsScore: analysis.atsScore,
+
+  skillsScore: analysis.skillsScore,
+
+  keywordScore: analysis.keywordScore,
+
+  formatScore: analysis.formatScore,
+
+  experienceScore: analysis.experienceScore,
+
+  projectsScore: analysis.projectsScore ?? null,
+
+  matchedKeywords: analysis.matchedKeywords,
+
+  missingKeywords: analysis.missingKeywords,
+
+  strengths: analysis.strengths,
+
+  improvements: analysis.improvements,
+
+  summary: analysis.summary,
+
+  jdMatchScore: analysis.jdMatch ? analysis.jdMatch.score : null,
+
+  jdMatchedKeywords: analysis.jdMatch
+    ? analysis.jdMatch.matchedKeywords
+    : [],
+
+  jdMissingKeywords: analysis.jdMatch
+    ? analysis.jdMatch.missingKeywords
+    : [],
+
+  engine: analysis.engine || "",
+
+  analyzed: true,
+});
+
 export const uploadResume = async (req, res) => {
   try {
     if (!req.file) {
@@ -48,8 +120,12 @@ export const uploadResume = async (req, res) => {
     // Extract text
     const resumeText = await extractResumeText(req.file);
 
-    // AI Analysis
-    const analysis = await analyzeResume(resumeText);
+    // Own-NLP analysis (AI only as fallback). An optional
+    // jobDescription in the form data adds a JD match score.
+    const analysis = await runAnalysis(
+      resumeText,
+      req.body.jobDescription || ""
+    );
 
     // Remove old resume if exists
     const existingResume = await Resume.findOne({
@@ -78,27 +154,7 @@ export const uploadResume = async (req, res) => {
 
       size: req.file.size,
 
-      atsScore: analysis.atsScore,
-
-      skillsScore: analysis.skillsScore,
-
-      keywordScore: analysis.keywordScore,
-
-      formatScore: analysis.formatScore,
-
-      experienceScore: analysis.experienceScore,
-
-      matchedKeywords: analysis.matchedKeywords,
-
-      missingKeywords: analysis.missingKeywords,
-
-      strengths: analysis.strengths,
-
-      improvements: analysis.improvements,
-
-      summary: analysis.summary,
-
-      analyzed: true,
+      ...analysisFields(analysis),
     });
 
     res.json({
@@ -200,6 +256,79 @@ export const generateResumePrep = async (req, res) => {
       success: true,
       resumeName: resume.originalName,
       prep,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+/*
+POST /api/resume/jd-match
+Body: { userId, jobDescription }
+
+Re-runs the own-NLP analysis on the user's already uploaded resume,
+this time matched against a specific job description. Updates the
+stored analysis (including the JD match fields) and returns the same
+{ success, resume, analysis } shape as the upload endpoint.
+*/
+export const matchJobDescription = async (req, res) => {
+  try {
+    const { userId, jobDescription } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({
+        success: false,
+        message: "userId is required.",
+      });
+    }
+
+    if (
+      typeof jobDescription !== "string" ||
+      jobDescription.trim().length === 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "jobDescription is required.",
+      });
+    }
+
+    const resume = await Resume.findOne({ user: userId });
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "No resume found. Upload your resume from the Dashboard first.",
+      });
+    }
+
+    if (!fs.existsSync(resume.filePath)) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Your saved resume file is missing. Please upload your resume again from the Dashboard.",
+      });
+    }
+
+    const resumeText = await extractResumeText({
+      originalname: resume.originalName,
+      path: resume.filePath,
+    });
+
+    const analysis = await runAnalysis(resumeText, jobDescription);
+
+    Object.assign(resume, analysisFields(analysis));
+    await resume.save();
+
+    res.json({
+      success: true,
+      resume,
+      analysis,
     });
   } catch (error) {
     console.error(error);
