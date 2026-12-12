@@ -20,3 +20,5 @@ export {
   splitSentences,
   fleschReadingEase,
 } from "./tokenizer.js";
+export { stem, stemTokens } from "./stemmer.js";
+export { parseTimeline } from "./timeline.js";

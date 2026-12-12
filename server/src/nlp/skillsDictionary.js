@@ -255,9 +255,15 @@ export const SKILL_CATEGORIES = {
   ],
 
   concepts: [
-    ["Data Structures", "data structures and algorithms", "dsa"],
-    ["Algorithms", "algorithm design"],
-    ["OOP", "object-oriented programming", "object oriented programming", "oops"],
+    ["Data Structures", "data structures and algorithms", "dsa", "data structure"],
+    /*
+     * "DSA" satisfies Algorithms too: candidates who write DSA mean
+     * data structures AND algorithms, and JDs list them as separate
+     * requirements. Without this alias a DSA resume was penalised for
+     * "missing Algorithms" it plainly claimed (calibration 2026-12-12).
+     */
+    ["Algorithms", "algorithm design", "algorithm", "dsa", "data structures and algorithms"],
+    ["OOP", "object-oriented programming", "object oriented programming", "object-oriented", "object oriented", "oops"],
     ["DBMS", "database management system", "database management systems"],
     ["Operating System", "operating systems"],
     ["Computer Networks", "computer networking", "networking"],
@@ -287,7 +293,7 @@ export const SKILL_CATEGORIES = {
     ["Performance Optimization", "performance optimisation"],
     ["Debugging"],
     ["Problem Solving"],
-    ["Version Control"],
+    ["Version Control", "source control"],
     ["UI/UX", "ui/ux design", "ux design", "ui design", "user experience", "user interface"],
     ["Accessibility", "web accessibility"],
     ["SEO", "search engine optimization"],

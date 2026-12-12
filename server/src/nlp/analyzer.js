@@ -12,14 +12,20 @@
  * if this module ever throws.
  *
  * Pipeline:
- *   tokenize -> dictionary skill matching (aliases + frequency)
- *   -> section detection -> contact extraction
- *   -> quantified-metrics detection -> action-verb counting
- *   -> readability (Flesch) -> sentiment/tone lexicons
+ *   tokenize -> stem (Porter) -> dictionary skill matching (aliases +
+ *   frequency) -> skill-depth evidence scoring -> section detection
+ *   -> contact extraction -> quantified-metrics detection
+ *   -> action-verb counting (stemmed, so developed/developing/developer
+ *   count together) -> readability (Flesch) -> sentiment/tone lexicons
  *   -> grammar/style checks (passive voice, weak phrases, buzzwords,
- *      first-person pronouns, repeated words)
+ *      first-person pronouns, repeated words — phrase matching on
+ *      stems, so "working on" matches the weak phrase "worked on")
+ *   -> TF-IDF keyword ranking against a bundled background corpus
+ *   -> employment-timeline parsing (experience months, gaps, overlaps)
+ *   -> conservative tech-aware spell-check
  *   -> extractive summary facts -> transparent rule-based scoring
- *   -> optional job-description matching
+ *   -> optional job-description matching (dictionary coverage blended
+ *      with TF-IDF cosine similarity)
  *
  * Scoring calibration target: a decent fresher resume lands ~65-85 ATS,
  * a strong one 85+, a thin one below 55. Each sub-score documents its
@@ -43,6 +49,20 @@ import {
   splitLines,
   fleschReadingEase,
 } from "./tokenizer.js";
+
+import { stem, stemTokens } from "./stemmer.js";
+
+import {
+  BACKGROUND_CORPUS,
+  idfOf,
+  sublinearTf,
+  tfidfVector,
+  topTerms,
+  cosineSimilarity,
+} from "./corpus.js";
+
+import { checkSpelling } from "./spellcheck.js";
+import { parseTimeline } from "./timeline.js";
 
 /* ------------------------------------------------------------------ */
 /* Skill matching                                                      */
@@ -102,6 +122,84 @@ const matchSkills = (normalizedText) => {
     }
   }
   return found;
+};
+
+const MATCHER_BY_NAME = new Map(
+  SKILL_MATCHERS.map((matcher) => [matcher.name, matcher])
+);
+
+/*
+ * Skill IDF: how distinctive each dictionary skill is across the
+ * background corpus (see corpus.js). A skill every document mentions
+ * (Git, APIs) is generic; one few mention (Kubernetes, GraphQL) is a
+ * differentiator. Used to rank matched keywords by TF-IDF instead of
+ * raw frequency, and to weight skill features in JD cosine similarity.
+ */
+const SKILL_IDF = (() => {
+  const df = new Map();
+  for (const doc of BACKGROUND_CORPUS) {
+    for (const name of matchSkills(normalizeText(doc)).keys()) {
+      df.set(name, (df.get(name) || 0) + 1);
+    }
+  }
+  const idf = new Map();
+  for (const { name } of SKILL_MATCHERS) {
+    idf.set(name, idfOf(df.get(name) || 0));
+  }
+  return idf;
+})();
+
+/* ------------------------------------------------------------------ */
+/* Skill-depth evidence                                                */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Depth of evidence per detected skill. Naming a skill in a list is a
+ * claim; using it in a project is evidence; using it in a bullet with
+ * a metric or strong action verb is proof. Recruiters read resumes
+ * exactly this way, so skillsScore weights by depth:
+ *
+ *   depth 1 — mentioned once, or only in the skills section (claim)
+ *   depth 2 — appears in the projects/experience section, or 3+ times
+ *             across the resume (used)
+ *   depth 3 — appears on a line that also contains a quantified
+ *             metric or a strong action verb (proven)
+ *
+ * Returns a Map: canonical name -> { depth, mentions }.
+ */
+const DEPTH_WEIGHTS = [1, 1.6, 2.2];
+
+const computeSkillDepth = (foundSkills, normalizedLines, sections) => {
+  const evidenceText = normalizeText(
+    `${sections.projects.text}\n${sections.experience.text}`
+  );
+
+  const depthMap = new Map();
+
+  for (const skill of foundSkills.values()) {
+    const { regex } = MATCHER_BY_NAME.get(skill.name);
+
+    let depth = 1;
+
+    regex.lastIndex = 0;
+    if (skill.count >= 3 || regex.test(evidenceText)) depth = 2;
+
+    for (const line of normalizedLines) {
+      regex.lastIndex = 0;
+      if (!regex.test(line)) continue;
+      if (
+        lineHasMetric(line) ||
+        tokenize(line).some((token) => STRONG_VERB_FORMS.has(token))
+      ) {
+        depth = 3;
+        break;
+      }
+    }
+
+    depthMap.set(skill.name, { depth, mentions: skill.count });
+  }
+
+  return depthMap;
 };
 
 /* ------------------------------------------------------------------ */
@@ -259,35 +357,172 @@ const countMetrics = (normalizedText) =>
     0
   );
 
-const ACTION_VERB_SET = new Set(ACTION_VERBS);
+/* Does one line contain a quantified metric? (For skill-depth evidence.) */
+const lineHasMetric = (normalizedLine) =>
+  METRIC_PATTERNS.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.test(normalizedLine);
+  });
 
+/*
+ * Stemmed lexicons. Matching on Porter stems means developed /
+ * developing / developer are one verb, "working on" matches the weak
+ * phrase "worked on", and "leveraged" matches the buzzword "leverage".
+ * Skill names are never stemmed (proper nouns, matched by alias).
+ *
+ * EXTRA_VERB_FORMS covers irregulars stemming cannot unify
+ * (led/leading, built/building, wrote/writing, drove/driving...).
+ */
+const EXTRA_VERB_FORMS = [
+  "leading", "building", "writing", "wrote", "written", "driving",
+  "drove", "taking", "took", "giving", "gave", "making", "made",
+  "run", "ran", "win", "won", "grow", "grew", "choose", "chose",
+  "speak", "spoke", "draw", "pay", "paid", "rise", "rose", "send",
+  "sent", "spend", "spent", "deal", "dealt", "learn", "learnt",
+];
+
+const ACTION_VERB_STEMS = new Set(
+  [...ACTION_VERBS, ...EXTRA_VERB_FORMS].map(stem)
+);
+
+const CONFIDENT_STEMS = new Set(CONFIDENT_WORDS.map(stem));
+
+/*
+ * Strong action verbs: ownership/impact verbs, as opposed to neutral
+ * ones (handled, wrote, coded). A skill mentioned on a line with one
+ * of these (or a metric) counts as evidenced at depth 3.
+ *
+ * Surface forms, deliberately NOT stemmed: stemming conflates the
+ * noun "development" with the verb "developed", which would mark
+ * every skill on a "Web Development Intern" line as proven.
+ */
+const STRONG_VERB_FORMS = new Set([
+  "built", "developed", "designed", "implemented", "created",
+  "engineered", "architected", "launched", "deployed", "optimized",
+  "optimised", "improved", "reduced", "increased", "automated",
+  "integrated", "led", "leading", "delivered", "shipped", "scaled",
+  "migrated", "refactored", "spearheaded", "initiated", "established",
+  "streamlined", "enhanced", "achieved", "drove", "owned",
+  "accelerated", "boosted", "generated", "founded", "building",
+  "designing", "implementing", "creating", "launching", "deploying",
+  "optimizing", "improving", "reducing", "increasing", "automating",
+  "integrating", "delivering", "shipping", "scaling", "migrating",
+  "refactoring", "enhancing", "achieving", "driving", "owning",
+  "accelerating", "boosting", "generating", "founding", "engineering",
+  "architecting",
+]);
+
+/*
+ * Noun forms that share a stem with an action verb: development /
+ * developer (develop), management / manager (manage), designer
+ * (design), engineer / engineering (engineer), founder (found),
+ * owner (own), improvement (improve), achievement (achieve),
+ * learning (learn), training (train), programming (program)...
+ * Counting those as action verbs would reward job titles and section
+ * names, not accomplishments, so verb counting skips them. An explicit
+ * list, not a suffix rule: a suffix rule would also kill legitimate
+ * base-form verbs (deliver, monitor, mentor, author).
+ */
+const NOUN_FORMS = new Set([
+  "development", "developments", "developer", "developers",
+  "management", "manager", "managers", "designer", "designers",
+  "engineer", "engineers", "engineering", "founder", "founders",
+  "owner", "owners", "improvement", "improvements", "achievement",
+  "achievements", "leadership", "builder", "builders", "writer",
+  "writers", "teacher", "teachers", "tester", "testers", "coder",
+  "coders", "programmer", "programmers", "programming", "creator",
+  "creators", "driver", "drivers", "learner", "learners", "learning",
+  "speaker", "speakers", "reader", "readers", "leader", "leaders",
+  "worker", "workers", "helper", "helpers", "trainer", "trainers",
+  "training", "presenter", "presenters", "researcher", "researchers",
+  "analyst", "analysts", "mentor", "mentors", "author", "authors",
+  "editor", "editors", "director", "directors", "instructor",
+  "instructors", "supervisor", "supervisors", "coordinator",
+  "coordinators", "administrator", "administrators", "consultant",
+  "consultants", "specialist", "specialists", "representative",
+  "representatives", "associate", "associates", "intern", "interns",
+  "trainee", "trainees", "freelancer", "freelancers", "contractor",
+  "contractors", "vendor", "vendors", "client", "clients", "customer",
+  "customers", "user", "users", "member", "members", "partner",
+  "partners", "stakeholder", "stakeholders", "recruiter", "recruiters",
+  "assistant", "assistants", "assistance", "involvement",
+  "participation", "dynamics", "season", "seasons",
+]);
+
+/*
+ * Count action verbs: stemmed matching (developed / developing /
+ * develops are one verb) with the noun-form guard above. Distinct
+ * counts distinct stems.
+ */
 const countActionVerbs = (tokens) => {
   let hits = 0;
   const distinct = new Set();
   for (const token of tokens) {
-    if (ACTION_VERB_SET.has(token)) {
+    if (NOUN_FORMS.has(token)) continue;
+    const stemmed = stem(token);
+    if (ACTION_VERB_STEMS.has(stemmed)) {
       hits += 1;
-      distinct.add(token);
+      distinct.add(stemmed);
     }
   }
   return { hits, distinct: distinct.size };
 };
 
-/* Count lexicon phrase hits; returns { hits, found: [phrases present] }. */
-const countPhrases = (normalizedText, phrases) => {
+/*
+ * Phrase lexicons pre-stemmed into token sequences:
+ * "responsible for" -> ["respons", "for"], so the resume's
+ * "responsibility for" or "responsible for" both match. Surface forms
+ * are kept alongside for the noun guard in countStemPhrases.
+ */
+const stemPhrase = (phrase) => ({
+  phrase,
+  surfaces: tokenize(normalizeText(phrase)),
+  stems: stemTokens(tokenize(normalizeText(phrase))),
+});
+
+const WEAK_PHRASE_STEMS = WEAK_PHRASES.map(stemPhrase);
+const BUZZWORD_STEMS = BUZZWORDS.map(stemPhrase);
+
+/*
+ * Count stemmed-phrase occurrences in the token stream via a sliding
+ * window. Returns { hits, found: [original phrases present] }.
+ *
+ * Noun guard: a window position whose surface token is a noun form
+ * (assistant, involvement, dynamics...) only matches if it is the
+ * phrase's own word — otherwise "voice assistant with offline speech"
+ * would match the weak phrase "assisted with" via the shared stem
+ * "assist", and "fluid dynamics" would match the buzzword "dynamic".
+ */
+const countStemPhrases = (tokens, stemmedTokens, phraseStems) => {
   let hits = 0;
   const found = [];
-  for (const phrase of phrases) {
-    const regex = new RegExp(
-      `(?<![a-z0-9])${escapeRegExp(phrase)}(?![a-z0-9])`,
-      "g"
-    );
-    const matches = normalizedText.match(regex);
-    if (matches) {
-      hits += matches.length;
+
+  for (const { phrase, surfaces, stems } of phraseStems) {
+    if (stems.length === 0) continue;
+    let phraseHits = 0;
+    for (let i = 0; i + stems.length <= stemmedTokens.length; i += 1) {
+      let match = true;
+      for (let j = 0; j < stems.length; j += 1) {
+        if (stemmedTokens[i + j] !== stems[j]) {
+          match = false;
+          break;
+        }
+        if (
+          tokens[i + j] !== surfaces[j] &&
+          NOUN_FORMS.has(tokens[i + j])
+        ) {
+          match = false;
+          break;
+        }
+      }
+      if (match) phraseHits += 1;
+    }
+    if (phraseHits > 0) {
+      hits += phraseHits;
       found.push(phrase);
     }
   }
+
   return { hits, found };
 };
 
@@ -295,15 +530,15 @@ const countPhrases = (normalizedText, phrases) => {
  * Grammar / style checks. Each is a classic resume-writing fault that
  * human reviewers flag; we surface counts so improvements can cite them.
  */
-const grammarChecks = (originalText, normalizedText) => {
+const grammarChecks = (originalText, normalizedText, tokens, stemmedTokens) => {
   const passive = (
     normalizedText.match(
       /\b(?:am|is|are|was|were|be|been|being)\s+(?:\w+ed|done|made|built|written|given|taken|shown|known)\b/g
     ) || []
   ).length;
 
-  const weak = countPhrases(normalizedText, WEAK_PHRASES);
-  const buzzwords = countPhrases(normalizedText, BUZZWORDS);
+  const weak = countStemPhrases(tokens, stemmedTokens, WEAK_PHRASE_STEMS);
+  const buzzwords = countStemPhrases(tokens, stemmedTokens, BUZZWORD_STEMS);
 
   /* "I" is case-sensitive (roman numerals, grades); my/me/mine are not. */
   const firstPerson =
@@ -373,27 +608,38 @@ const clampScore = (value) =>
   Math.max(0, Math.min(100, Math.round(value)));
 
 /*
- * skillsScore — breadth of the technical vocabulary.
- *   distinct skills: asymptotic, 75 * (1 - e^(-distinct/22)) — the first
- *     skills matter most; going from 30 to 40 named skills adds little,
- *     which stops keyword-stuffed skills sections from maxing the score.
+ * skillsScore — breadth AND depth of the technical vocabulary.
+ *   depth-weighted skills: each skill contributes its evidence weight
+ *     (depth 1 = 1, depth 2 = 1.6, depth 3 = 2.2; see
+ *     computeSkillDepth), summed into W, then asymptotic:
+ *     75 * (1 - e^(-W/34)). The divisor is scaled up from Round 1's
+ *     distinct-count curve (/22) by the average depth weight, so a
+ *     typical resume scores as before while list-only skills earn less
+ *     and proven skills earn more. The asymptote still stops
+ *     keyword-stuffed skills sections from maxing the score.
  *   category coverage: up to 25 pts across the 7 categories.
- * ~15 skills in 5 categories scores ~56; ~25 in 6 scores ~72;
- * 35+ across all categories scores in the high 80s.
  */
-const scoreSkills = (foundSkills) => {
+const scoreSkills = (foundSkills, depthMap) => {
   const distinct = foundSkills.size;
   const categoriesCovered = new Set(
     [...foundSkills.values()].map((s) => s.category)
   ).size;
 
+  let weighted = 0;
+  let depth3Count = 0;
+  for (const { depth } of depthMap.values()) {
+    weighted += DEPTH_WEIGHTS[depth - 1];
+    if (depth === 3) depth3Count += 1;
+  }
+
   return {
     score: clampScore(
-      75 * (1 - Math.exp(-distinct / 22)) +
+      75 * (1 - Math.exp(-weighted / 34)) +
         (categoriesCovered / CATEGORY_NAMES.length) * 25
     ),
     distinct,
     categoriesCovered,
+    depth3Count,
   };
 };
 
@@ -428,10 +674,18 @@ const scoreKeywords = (foundSkills) => {
  *                             dense tech vocabulary lowers Flesch, so
  *                             the band sits below plain-English norms)
  *   writing style ....... 10 (starts full; weak phrases, buzzwords,
- *                             passive voice and repeated words deduct)
+ *                             passive voice, repeated words and
+ *                             spelling errors deduct. Spelling counts
+ *                             HIGH-confidence issues only (known
+ *                             misspellings / one edit from a very
+ *                             common word): 1-2 typos cost ~1 pt,
+ *                             5+ cost up to 4 — small, because typos
+ *                             are fixable, but real ATS/recruiter
+ *                             trust is at stake. Low-confidence flags
+ *                             (likely names/jargon) never deduct.
  */
 const scoreFormat = ({
-  sections, contact, lines, wordCount, flesch, grammar,
+  sections, contact, lines, wordCount, flesch, grammar, spellingCount,
 }) => {
   let score = 0;
 
@@ -475,6 +729,9 @@ const scoreFormat = ({
   style -= Math.min(3, grammar.buzzwords.hits);
   style -= Math.min(3, Math.floor(grammar.passive / 2));
   if (grammar.repeatedWords > 0) style -= 2;
+  if (spellingCount > 0) {
+    style -= Math.min(4, Math.round(spellingCount * 0.7));
+  }
   score += Math.max(0, style);
 
   return clampScore(score);
@@ -485,8 +742,21 @@ const scoreFormat = ({
  *   experience/internship section ... 25
  *   role titles mentioned ........... up to 10 (5 per distinct role)
  *   quantified metrics .............. up to 25 (4 each)
- *   distinct action verbs ........... up to 20 (1.5 each)
- *   dates present ................... 15 (>=2 years mentioned, 8 for one)
+ *   distinct action verbs ........... up to 15 (1 each)
+ *   dates present ................... 12 (>=2 years mentioned, 6 for one)
+ *   verified timeline duration ...... up to 6 (month-precision date
+ *     ranges only, see timeline.js: 3+ months +2, 6+ months +3,
+ *     12+ months +6)
+ *
+ * Calibration note (2026-12-12): Phase A's stemmed verb counting
+ * recognises far more verb forms than Round 1 did, which silently
+ * inflated this score (a final-year student with ~9 verified months
+ * and 2 metrics jumped 66 -> 82). Verb and bare-date evidence now
+ * saturate lower, and measured duration carries more of the weight,
+ * so the score differentiates on how long and how measurably someone
+ * worked — not on how many verb forms the stemmer knows. The same
+ * student lands ~70; a senior with years of verified ranges and
+ * metrics still maxes near 93.
  */
 const scoreExperience = ({
   sections,
@@ -494,15 +764,19 @@ const scoreExperience = ({
   metrics,
   actionVerbs,
   dateMentions,
+  timelineMonths,
 }) => {
   let score = 0;
 
   if (sections.experience.present) score += 25;
   score += Math.min(10, roleMentions * 5);
   score += Math.min(25, metrics * 4);
-  score += Math.min(20, actionVerbs.distinct * 1.5);
-  if (dateMentions >= 2) score += 15;
-  else if (dateMentions === 1) score += 8;
+  score += Math.min(15, actionVerbs.distinct);
+  if (dateMentions >= 2) score += 12;
+  else if (dateMentions === 1) score += 6;
+  if (timelineMonths >= 12) score += 6;
+  else if (timelineMonths >= 6) score += 3;
+  else if (timelineMonths >= 3) score += 2;
 
   return clampScore(score);
 };
@@ -564,22 +838,46 @@ const scoreTone = ({ actionVerbs, confidentHits, grammar }) => {
 
 /*
  * Top 5 matched keywords: core-expected skills first (they are what ATS
- * screens search for), then the rest — each group by frequency, ties
- * broken alphabetically so output is deterministic.
+ * screens search for), then the rest. Within each group, ranked by
+ * TF-IDF — sublinear term frequency x corpus IDF (see corpus.js) — so
+ * a distinctive skill mentioned twice (Kubernetes) outranks a generic
+ * one mentioned five times (Git). Depth breaks ties, then name, so
+ * output is deterministic. The summary's "strongest in" list inherits
+ * this ranking.
  */
-const pickMatchedKeywords = (foundSkills) => {
-  const byFrequency = (a, b) =>
-    b.count - a.count || a.name.localeCompare(b.name);
+const pickMatchedKeywords = (foundSkills, depthMap) => {
+  const rank = (skill) =>
+    sublinearTf(skill.count) * (SKILL_IDF.get(skill.name) ?? idfOf(0));
+  const byTfidf = (a, b) =>
+    rank(b) - rank(a) ||
+    (depthMap.get(b.name)?.depth ?? 1) -
+      (depthMap.get(a.name)?.depth ?? 1) ||
+    a.name.localeCompare(b.name);
 
   const core = [...foundSkills.values()]
     .filter((s) => CORE_EXPECTED_KEYWORDS.includes(s.name))
-    .sort(byFrequency);
+    .sort(byTfidf);
   const rest = [...foundSkills.values()]
     .filter((s) => !CORE_EXPECTED_KEYWORDS.includes(s.name))
-    .sort(byFrequency);
+    .sort(byTfidf);
 
   return [...core, ...rest].slice(0, 5).map((s) => s.name);
 };
+
+/*
+ * Top 8 skills by evidence depth, then mentions: the skills the resume
+ * actually proves, not just names. Additive output for the Phase B UI.
+ */
+const pickTopSkills = (depthMap) =>
+  [...depthMap.entries()]
+    .map(([skill, { depth, mentions }]) => ({ skill, depth, mentions }))
+    .sort(
+      (a, b) =>
+        b.depth - a.depth ||
+        b.mentions - a.mentions ||
+        a.skill.localeCompare(b.skill)
+    )
+    .slice(0, 8);
 
 /* Top 5 missing keywords, highest-value gaps first. */
 const pickMissingKeywords = (foundSkills) => {
@@ -610,7 +908,7 @@ const buildStrengths = (facts) => {
   const {
     foundSkills, distinct, categoriesCovered, matchedCore, metrics,
     projectEntries, contact, actionVerbs, sections, toneScore, flesch,
-    wordCount,
+    wordCount, depth3Count,
   } = facts;
 
   const pool = [];
@@ -627,6 +925,11 @@ const buildStrengths = (facts) => {
   if (metrics >= 4) {
     pool.push(
       `Quantified impact: ${metrics} measurable results (percentages, counts, gains) that recruiters can verify.`
+    );
+  }
+  if (depth3Count >= 5) {
+    pool.push(
+      `Skills backed by evidence: ${depth3Count} skills appear in bullets with metrics or strong action verbs, not just in a list.`
     );
   }
   if (categoriesCovered >= 6) {
@@ -711,7 +1014,7 @@ const buildStrengths = (facts) => {
 const buildImprovements = (facts) => {
   const {
     missingKeywords, metrics, contact, grammar, sections,
-    projectEntries, wordCount, toneScore,
+    projectEntries, wordCount, toneScore, spellingIssues,
   } = facts;
 
   const pool = [];
@@ -724,6 +1027,15 @@ const buildImprovements = (facts) => {
   if (metrics < 3) {
     pool.push(
       `Quantify your achievements: only ${metrics} measurable result${metrics === 1 ? "" : "s"} found. Add numbers — percentages, user counts, time saved.`
+    );
+  }
+  if (spellingIssues.length >= 2) {
+    const examples = spellingIssues
+      .slice(0, 2)
+      .map((issue) => `"${issue.word}" should be "${issue.suggestion}"`)
+      .join(", ");
+    pool.push(
+      `Fix spelling errors — ${examples} (${spellingIssues.length} distinct misspellings found). Typos cost credibility with recruiters and ATS parsers.`
     );
   }
   if (!contact.github) {
@@ -868,29 +1180,153 @@ const buildSummary = (facts) => {
 /* ------------------------------------------------------------------ */
 
 /*
- * Score the resume against one specific job description. Required skills
- * are extracted from the JD with the same dictionary; each is weighted
- * by how often the JD repeats it (1 + log2(count), so repetition matters
- * but with diminishing returns). The score is weighted coverage: the
- * share of the JD's total skill weight that the resume actually has.
+ * Score the resume against one specific job description, two ways:
+ *
+ * 1. Dictionary coverage (coverageScore): required skills are extracted
+ *    from the JD with the same dictionary; each is weighted by how
+ *    often the JD repeats it (1 + log2(count), so repetition matters
+ *    but with diminishing returns). Coverage is the share of the JD's
+ *    total skill weight the resume actually has, curved with a 0.7
+ *    power (raw 50% -> 62, raw 65% -> 74): JDs list stretch and
+ *    nice-to-have skills alongside hard requirements, so raw coverage
+ *    reads far harsher than the fit a human would judge. This is the
+ *    checklist view — precise about named skills, blind to the rest.
+ *
+ *    Three weighting rules keep the checklist honest (calibration
+ *    fix, 2026-12-12, after a MERN resume scored 51 against a MERN JD):
+ *    - Generic role phrases (Full Stack / Frontend / Backend / Web /
+ *      Mobile Development, API Development, Version Control) are
+ *      excluded from the required set entirely. "Full Stack Developer"
+ *      in a JD title is the job name, not a skill; "REST API
+ *      development" double-counts REST API; "Version control with
+ *      Git" is satisfied by Git, which is counted separately. They
+ *      diluted coverage for every candidate equally.
+ *    - Concept-category skills (Agile, OOP, Problem Solving...) weigh
+ *      0.6x: named tools/frameworks are the hard ATS filters, concept
+ *      phrases are soft signals candidates often evidence without
+ *      naming.
+ *    - Skills first mentioned after a "nice to have" marker weigh
+ *      0.5x: the JD itself says they are optional.
+ *
+ * 2. TF-IDF cosine similarity (cosineScore): resume and JD become
+ *    TF-IDF vectors over a shared vocabulary — stemmed content terms
+ *    plus dictionary-skill features (weighted x2, skills are the
+ *    strongest signal; generic role phrases excluded as above) — and
+ *    we measure the angle between them (see corpus.js). This is the
+ *    topical view: it rewards a resume written in the JD's language
+ *    ("api, backend, database, deployment") even where exact skill
+ *    names differ. Real resume-vs-JD cosine is naturally low (the
+ *    documents differ in purpose and length), typically 0.1-0.5 even
+ *    for strong fits, so it is scaled with a 0.4 power above a 0.02
+ *    noise floor (0.10 -> 40, 0.28 -> 59, 0.50 -> 75; below the
+ *    floor -> 0, so an unrelated JD cannot score on shared filler
+ *    vocabulary) rather than the square root Phase A shipped, which
+ *    read a solid 0.28 overlap as 53.
+ *
+ * score = 55% coverage + 45% cosine. Coverage leads because named
+ * skills are what ATS filters check; cosine keeps the score honest
+ * about overall fit. Calibration targets: a MERN resume vs a MERN
+ * intern JD (missing only stretch skills) lands 68-80, a thin resume
+ * under 40, an unrelated JD near 0. Matched/missing chips stay
+ * dictionary-based: they must name concrete skills, which a vector
+ * cannot.
  */
-const matchJobDescription = (foundSkills, jobDescription) => {
-  const jdSkills = matchSkills(normalizeText(jobDescription));
+const SKILL_FEATURE_WEIGHT = 2;
+const CONCEPT_WEIGHT = 0.6;
+const NICE_TO_HAVE_WEIGHT = 0.5;
+
+const GENERIC_JD_SKILLS = new Set([
+  "Full Stack Development",
+  "Frontend Development",
+  "Backend Development",
+  "Web Development",
+  "Mobile Development",
+  "API Development",
+  "Version Control",
+]);
+
+const NICE_TO_HAVE_MARKER =
+  /\b(nice[-\s]to[-\s]have|good to have|preferred qualifications|bonus points)\b/;
+
+const documentVector = (text, foundSkills) => {
+  const vector = tfidfVector(text);
+  for (const skill of foundSkills.values()) {
+    if (GENERIC_JD_SKILLS.has(skill.name)) continue;
+    vector.set(
+      `skill:${skill.name}`,
+      sublinearTf(skill.count) *
+        (SKILL_IDF.get(skill.name) ?? idfOf(0)) *
+        SKILL_FEATURE_WEIGHT
+    );
+  }
+  return vector;
+};
+
+const matchJobDescription = (foundSkills, resumeText, jobDescription) => {
+  const normalizedJd = normalizeText(jobDescription);
+  const jdSkills = new Map(
+    [...matchSkills(normalizedJd)].filter(
+      ([name]) => !GENERIC_JD_SKILLS.has(name)
+    )
+  );
+
+  const cosine = cosineSimilarity(
+    documentVector(resumeText, foundSkills),
+    documentVector(jobDescription, jdSkills)
+  );
+  const cosineScore = clampScore(
+    100 * Math.pow(Math.max(0, cosine - 0.02) / 0.98, 0.4)
+  );
 
   if (jdSkills.size === 0) {
-    return { score: 0, matchedKeywords: [], missingKeywords: [] };
+    /*
+     * No dictionary skills in the JD: coverage is 0 and there are no
+     * chips to show, but topical overlap can still be real, so the
+     * blended score keeps its cosine component instead of a flat 0.
+     * An unrelated JD (pastry chef vs developer resume) has cosine
+     * near 0.02, so this still lands in single digits.
+     */
+    return {
+      score: clampScore(0.45 * cosineScore),
+      coverageScore: 0,
+      cosineScore,
+      matchedKeywords: [],
+      missingKeywords: [],
+    };
   }
 
-  const weighted = [...jdSkills.values()].map((skill) => ({
-    name: skill.name,
-    weight: 1 + Math.log2(skill.count),
-    inResume: foundSkills.has(skill.name),
-  }));
+  /*
+   * Nice-to-have section: skills whose FIRST mention falls after the
+   * marker are optional by the JD's own admission. First-mention
+   * position comes from the skill's compiled matcher on the
+   * normalized JD text.
+   */
+  const markerIndex = normalizedJd.search(NICE_TO_HAVE_MARKER);
+
+  const weighted = [...jdSkills.values()].map((skill) => {
+    let weight = 1 + Math.log2(skill.count);
+    if (skill.category === "concepts") weight *= CONCEPT_WEIGHT;
+    if (markerIndex >= 0) {
+      const { regex } = MATCHER_BY_NAME.get(skill.name);
+      regex.lastIndex = 0;
+      const first = regex.exec(normalizedJd);
+      if (first && first.index > markerIndex) {
+        weight *= NICE_TO_HAVE_WEIGHT;
+      }
+    }
+    return {
+      name: skill.name,
+      weight,
+      inResume: foundSkills.has(skill.name),
+    };
+  });
 
   const totalWeight = weighted.reduce((sum, s) => sum + s.weight, 0);
   const matchedWeight = weighted
     .filter((s) => s.inResume)
     .reduce((sum, s) => sum + s.weight, 0);
+  const rawCoverage = totalWeight === 0 ? 0 : matchedWeight / totalWeight;
+  const coverageScore = clampScore(100 * Math.pow(rawCoverage, 0.7));
 
   /*
    * Rank by JD weight; ties go to core-expected keywords first (they are
@@ -903,7 +1339,9 @@ const matchJobDescription = (foundSkills, jobDescription) => {
     a.name.localeCompare(b.name);
 
   return {
-    score: clampScore((100 * matchedWeight) / totalWeight),
+    score: clampScore(0.55 * coverageScore + 0.45 * cosineScore),
+    coverageScore,
+    cosineScore,
     matchedKeywords: weighted
       .filter((s) => s.inResume)
       .sort(byWeight)
@@ -920,6 +1358,37 @@ const matchJobDescription = (foundSkills, jobDescription) => {
 /* ------------------------------------------------------------------ */
 /* Main entry point                                                    */
 /* ------------------------------------------------------------------ */
+
+/*
+ * Spell-check whitelist derived from the skills dictionary itself —
+ * every canonical name and alias tokenized — so the checker can never
+ * flag a skill the matcher knows ("kubernetes", "mongodb", "oauth").
+ * Derived, not duplicated: add a skill to the dictionary and the
+ * spell-checker learns it for free.
+ */
+const SPELL_WHITELIST = Object.values(SKILL_CATEGORIES).flatMap((skills) =>
+  skills.flatMap(([name, ...aliases]) =>
+    [name, ...aliases].flatMap((form) =>
+      form
+        .toLowerCase()
+        .split(/[^a-z0-9+#]+/)
+        .filter(Boolean)
+    )
+  )
+);
+
+/*
+ * Timeline scoping: when an experience section was detected, scan its
+ * lines only. Otherwise (PDF extraction broke heading detection) scan
+ * every line but require a role keyword on the range's line or the
+ * line above it — see timeline.js. Either way, only month-precision
+ * ranges count as verified experience, so degree spans like
+ * "2023 - 2027" can never inflate the total.
+ */
+const timelineFor = (lines, sections) =>
+  sections.experience.present
+    ? parseTimeline(splitLines(sections.experience.text))
+    : parseTimeline(lines, new Date(), { requireRoleKeyword: true });
 
 /**
  * Analyze a resume locally.
@@ -943,17 +1412,38 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
   /* ---- pipeline ---- */
   const normalized = normalizeText(resumeText);
   const tokens = tokenize(normalized);
+  const stemmedTokens = stemTokens(tokens);
   const lines = splitLines(resumeText);
+  const normalizedLines = lines.map((line) => normalizeText(line));
   const wordCount = tokens.length;
 
   const foundSkills = matchSkills(normalized);
   const sections = detectSections(lines);
+  const depthMap = computeSkillDepth(foundSkills, normalizedLines, sections);
   const contact = extractContact(resumeText);
   const metrics = countMetrics(normalized);
   const actionVerbs = countActionVerbs(tokens);
-  const confidentHits = countPhrases(normalized, CONFIDENT_WORDS).hits;
-  const grammar = grammarChecks(resumeText, normalized);
+  const confidentHits = stemmedTokens.filter((token) =>
+    CONFIDENT_STEMS.has(token)
+  ).length;
+  const grammar = grammarChecks(resumeText, normalized, tokens, stemmedTokens);
   const flesch = fleschReadingEase(normalized);
+  const timeline = timelineFor(lines, sections);
+  const spellingIssues = checkSpelling(resumeText, SPELL_WHITELIST);
+  /*
+   * Only high-confidence spelling issues (known misspellings, or one
+   * edit from a very common word) may cost format points or generate
+   * an improvement. Low-confidence flags — likely names/jargon the
+   * wordlist lacks — stay visible in spellingIssues but are never
+   * penalised. See spellcheck.js confidenceOf.
+   */
+  const highConfidenceSpelling = spellingIssues.filter(
+    (issue) => issue.confidence === "high"
+  );
+  const spellingCount = highConfidenceSpelling.reduce(
+    (sum, issue) => sum + issue.count,
+    0
+  );
 
   const projectEntries = sections.projects.present
     ? countProjectEntries(sections.projects.text)
@@ -965,22 +1455,27 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     ? countMetrics(normalizeText(sections.projects.text))
     : 0;
   const projectVerbCount = sections.projects.present
-    ? countActionVerbs(
-        tokenize(normalizeText(sections.projects.text))
-      ).distinct
+    ? countActionVerbs(tokenize(normalizeText(sections.projects.text)))
+        .distinct
     : 0;
 
-  /* "5 years of experience" / "3+ years experience" for the summary. */
+  /*
+   * Years of experience for the summary: the candidate's explicit claim
+   * ("5 years of experience") wins; otherwise derive it from the parsed
+   * timeline so a senior who only lists date ranges still reads as one.
+   */
   const yearsMatch = normalized.match(
     /(\d{1,2})\+?\s*years?\s+(?:of\s+)?experience/
   );
-  const yearsExperience = yearsMatch ? parseInt(yearsMatch[1], 10) : 0;
+  const yearsExperience = yearsMatch
+    ? parseInt(yearsMatch[1], 10)
+    : Math.floor(timeline.totalExperienceMonths / 12);
 
   /* ---- scores ---- */
-  const skills = scoreSkills(foundSkills);
+  const skills = scoreSkills(foundSkills, depthMap);
   const keywords = scoreKeywords(foundSkills);
   const formatScore = scoreFormat({
-    sections, contact, lines, wordCount, flesch, grammar,
+    sections, contact, lines, wordCount, flesch, grammar, spellingCount,
   });
   const experienceScore = scoreExperience({
     sections,
@@ -988,6 +1483,7 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     metrics,
     actionVerbs,
     dateMentions: countDateMentions(normalized),
+    timelineMonths: timeline.totalExperienceMonths,
   });
   const projectsScore = scoreProjects({
     sections, projectEntries, projectTechCount, contact, projectMetrics,
@@ -1012,7 +1508,7 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
   const readabilityScore = clampScore(flesch);
 
   /* ---- keywords / narrative ---- */
-  const matchedKeywords = pickMatchedKeywords(foundSkills);
+  const matchedKeywords = pickMatchedKeywords(foundSkills, depthMap);
   const missingKeywords = pickMissingKeywords(foundSkills);
 
   const facts = {
@@ -1020,6 +1516,7 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     foundSkills,
     distinct: skills.distinct,
     categoriesCovered: skills.categoriesCovered,
+    depth3Count: skills.depth3Count,
     matchedCore: keywords.matchedCore,
     matchedKeywords,
     missingKeywords,
@@ -1033,6 +1530,8 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     flesch,
     wordCount,
     yearsExperience,
+    /* Improvements cite high-confidence typos only (see above). */
+    spellingIssues: highConfidenceSpelling,
   };
 
   return {
@@ -1049,9 +1548,14 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     summary: buildSummary(facts),
     toneScore,
     readabilityScore,
+    /* Additive Phase A fields (Phase B UI displays them). */
+    topSkills: pickTopSkills(depthMap),
+    topKeywords: topTerms(resumeText, 10),
+    timeline,
+    spellingIssues,
     jdMatch:
       typeof jobDescription === "string" && jobDescription.trim().length > 0
-        ? matchJobDescription(foundSkills, jobDescription)
+        ? matchJobDescription(foundSkills, resumeText, jobDescription)
         : null,
     engine: "interviewace-nlp",
   };
