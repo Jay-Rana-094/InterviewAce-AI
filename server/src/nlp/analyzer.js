@@ -53,13 +53,14 @@ import {
 import { stem, stemTokens } from "./stemmer.js";
 
 import {
-  BACKGROUND_CORPUS,
-  idfOf,
+  skillIdf,
   sublinearTf,
   tfidfVector,
   topTerms,
   cosineSimilarity,
 } from "./corpus.js";
+
+import { classifyResume } from "./classifier.js";
 
 import { checkSpelling } from "./spellcheck.js";
 import { parseTimeline } from "./timeline.js";
@@ -130,24 +131,15 @@ const MATCHER_BY_NAME = new Map(
 
 /*
  * Skill IDF: how distinctive each dictionary skill is across the
- * background corpus (see corpus.js). A skill every document mentions
- * (Git, APIs) is generic; one few mention (Kubernetes, GraphQL) is a
+ * real background corpus (2,483 resumes + 2,500 Indian JDs, see
+ * corpus.js / DATA.md). A skill every document mentions (Excel,
+ * Testing) is generic; one few mention (Kubernetes, GraphQL) is a
  * differentiator. Used to rank matched keywords by TF-IDF instead of
  * raw frequency, and to weight skill features in JD cosine similarity.
  */
-const SKILL_IDF = (() => {
-  const df = new Map();
-  for (const doc of BACKGROUND_CORPUS) {
-    for (const name of matchSkills(normalizeText(doc)).keys()) {
-      df.set(name, (df.get(name) || 0) + 1);
-    }
-  }
-  const idf = new Map();
-  for (const { name } of SKILL_MATCHERS) {
-    idf.set(name, idfOf(df.get(name) || 0));
-  }
-  return idf;
-})();
+const SKILL_IDF = new Map(
+  SKILL_MATCHERS.map(({ name }) => [name, skillIdf(name)])
+);
 
 /* ------------------------------------------------------------------ */
 /* Skill-depth evidence                                                */
@@ -847,7 +839,7 @@ const scoreTone = ({ actionVerbs, confidentHits, grammar }) => {
  */
 const pickMatchedKeywords = (foundSkills, depthMap) => {
   const rank = (skill) =>
-    sublinearTf(skill.count) * (SKILL_IDF.get(skill.name) ?? idfOf(0));
+    sublinearTf(skill.count) * SKILL_IDF.get(skill.name);
   const byTfidf = (a, b) =>
     rank(b) - rank(a) ||
     (depthMap.get(b.name)?.depth ?? 1) -
@@ -1255,7 +1247,7 @@ const documentVector = (text, foundSkills) => {
     vector.set(
       `skill:${skill.name}`,
       sublinearTf(skill.count) *
-        (SKILL_IDF.get(skill.name) ?? idfOf(0)) *
+        SKILL_IDF.get(skill.name) *
         SKILL_FEATURE_WEIGHT
     );
   }
@@ -1553,6 +1545,9 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     topKeywords: topTerms(resumeText, 10),
     timeline,
     spellingIssues,
+    /* Additive Phase C field: Naive Bayes category prediction
+     * (classifier.js, trained on 2,483 labeled resumes). */
+    predictedCategory: classifyResume(resumeText),
     jdMatch:
       typeof jobDescription === "string" && jobDescription.trim().length > 0
         ? matchJobDescription(foundSkills, resumeText, jobDescription)

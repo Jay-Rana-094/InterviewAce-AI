@@ -19,19 +19,19 @@
  *                                               infinity or zero)
  *   tfidf     = tf * idf
  *
- * Terms that appear in nearly every document ("experience", "team")
- * get idf near 1; rare, specific terms ("kubernetes", "graphql") get
- * idf up to ~2.9 with this corpus size. Ranking by TF-IDF therefore
- * surfaces what is distinctive about a resume, not what is generic.
+ * Terms that appear in nearly every document ("support", "system")
+ * get idf near 1.5; rare, specific terms ("kubernetes", "graphql")
+ * get idf up to ~8. Ranking by TF-IDF therefore surfaces what is
+ * distinctive about a resume, not what is generic.
  *
- * The corpus below is 16 short hand-written documents — resumes and job
- * descriptions across roles (frontend, backend, full-stack, data, ML,
- * DevOps, mobile, QA, plus two non-engineering documents so generic
- * business English is represented too). It is deliberately small and
- * bundled: IDF only needs document-frequency statistics, and a bundled
- * corpus keeps the engine dependency-free and deterministic. Terms are
- * stemmed (see stemmer.js) and stopwords removed before counting, so
- * "developed/developing/developer" are one term.
+ * The IDF statistics are real: computed offline over 2,483 labeled
+ * resumes + 2,500 Indian job descriptions (see DATA.md) and bundled
+ * as data/idfTable.js — derived statistics only, no raw text. The
+ * 16 hand-written documents below remain as a fallback for terms the
+ * real corpus pruned or never saw, and as readable examples of the
+ * vocabulary. Terms are stemmed (see stemmer.js) and stopwords
+ * removed before counting, so "developed/developing/developer" are
+ * one term.
  *
  * Cosine similarity (used for JD matching in analyzer.js) treats each
  * document as a TF-IDF vector over the shared vocabulary and measures
@@ -44,6 +44,11 @@
 
 import { stem } from "./stemmer.js";
 import { SKILL_CATEGORIES } from "./skillsDictionary.js";
+import {
+  IDF_TABLE,
+  IDF_DOC_COUNT,
+  SKILL_IDF_TABLE,
+} from "./data/idfTable.js";
 
 /*
  * English stopwords: function words that carry no topical signal.
@@ -184,29 +189,61 @@ export const extractTerms = (text) => {
 };
 
 /*
- * Inverse document frequency for every term in the background corpus,
- * computed once at module load. Terms absent from the corpus get
- * DEFAULT_IDF (the smoothed maximum), since a term no background
- * document uses is by definition distinctive.
+ * Inverse document frequency. Primary source is the real table
+ * (data/idfTable.js): idf = ln((N+1)/(df+1)) + 1 over N = 4,983
+ * resumes + job descriptions, pruned to df >= 3 and df <= 60%.
+ *
+ * Unknown terms (pruned or never seen) fall back in two steps:
+ *   1. If the term appears in the 16 hand-written documents below,
+ *      its hand-corpus IDF is rescaled onto the real table's dynamic
+ *      range — (idf-1) stretched by ln(N+1)/ln(17) — so a term the
+ *      hand corpus calls distinctive stays distinctive, and one it
+ *      calls generic stays generic, on one consistent scale.
+ *   2. Otherwise DEFAULT_IDF, the smoothed maximum ln(N+1)+1: a term
+ *      no background document uses is by definition distinctive.
+ *      (Caveat: the handful of terms pruned for exceeding 60% df also
+ *      land here if the hand corpus lacks them; in practice those are
+ *      near-stopwords the stopword list already removes.)
  */
 const CORPUS_SIZE = BACKGROUND_CORPUS.length;
 
 export const idfOf = (df) => Math.log((CORPUS_SIZE + 1) / (df + 1)) + 1;
-export const DEFAULT_IDF = idfOf(0);
 
-const TERM_IDF = (() => {
+const FALLBACK_TERM_IDF = (() => {
   const df = new Map();
   for (const doc of BACKGROUND_CORPUS) {
     for (const term of extractTerms(doc).keys()) {
       df.set(term, (df.get(term) || 0) + 1);
     }
   }
+  const rescale =
+    IDF_DOC_COUNT > 0
+      ? Math.log(IDF_DOC_COUNT + 1) / Math.log(CORPUS_SIZE + 1)
+      : 1;
   const idf = new Map();
-  for (const [term, freq] of df) idf.set(term, idfOf(freq));
+  for (const [term, freq] of df) {
+    idf.set(term, 1 + (idfOf(freq) - 1) * rescale);
+  }
   return idf;
 })();
 
-export const termIdf = (stemmedTerm) => TERM_IDF.get(stemmedTerm) ?? DEFAULT_IDF;
+export const DEFAULT_IDF =
+  IDF_DOC_COUNT > 0 ? Math.log(IDF_DOC_COUNT + 1) + 1 : idfOf(0);
+
+export const termIdf = (stemmedTerm) =>
+  IDF_TABLE[stemmedTerm] ??
+  FALLBACK_TERM_IDF.get(stemmedTerm) ??
+  DEFAULT_IDF;
+
+/*
+ * Skill IDF from the same real corpus (skill document frequency via
+ * boundary-aware alias matching, computed offline). Skills never
+ * seen in the corpus get DEFAULT_IDF — maximally distinctive, which
+ * is fair for e.g. a brand-new framework, and only affects keyword
+ * ranking / JD vector weights, never the headline scores.
+ */
+export const skillIdf = (skillName) =>
+  SKILL_IDF_TABLE[skillName] ?? DEFAULT_IDF;
 
 /* Sublinear term frequency: 1 + ln(count). */
 export const sublinearTf = (count) => 1 + Math.log(count);
