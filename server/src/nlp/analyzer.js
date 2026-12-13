@@ -24,6 +24,10 @@
  *   -> employment-timeline parsing (experience months, gaps, overlaps)
  *   -> conservative tech-aware spell-check
  *   -> extractive summary facts -> transparent rule-based scoring
+ *   -> score breakdown (Phase B explainability: every component's
+ *      factors, cited from the same findings the formula consumed)
+ *   -> bullet-level feedback (weakest bullets + fixes; feedback only,
+ *      never feeds the ATS blend)
  *   -> optional job-description matching (dictionary coverage blended
  *      with TF-IDF cosine similarity)
  *
@@ -64,6 +68,7 @@ import { classifyResume } from "./classifier.js";
 
 import { checkSpelling } from "./spellcheck.js";
 import { parseTimeline } from "./timeline.js";
+import { analyzeBullets } from "./bullets.js";
 
 /* ------------------------------------------------------------------ */
 /* Skill matching                                                      */
@@ -613,16 +618,56 @@ const clampScore = (value) =>
  */
 const scoreSkills = (foundSkills, depthMap) => {
   const distinct = foundSkills.size;
-  const categoriesCovered = new Set(
+  const covered = new Set(
     [...foundSkills.values()].map((s) => s.category)
-  ).size;
+  );
+  const categoriesCovered = covered.size;
+  const missingCategories = CATEGORY_NAMES.filter((c) => !covered.has(c));
 
   let weighted = 0;
   let depth3Count = 0;
+  let depth2Count = 0;
   for (const { depth } of depthMap.values()) {
     weighted += DEPTH_WEIGHTS[depth - 1];
     if (depth === 3) depth3Count += 1;
+    else if (depth === 2) depth2Count += 1;
   }
+  const depth1Count = distinct - depth2Count - depth3Count;
+
+  /*
+   * Phase B explainability: the same findings the formula consumed,
+   * phrased for the "Why this score?" panel. Factors never feed back
+   * into the score — they only narrate it.
+   */
+  const factors = [
+    {
+      label: `${distinct} distinct skills detected`,
+      detail:
+        "Depth-weighted evidence (listed = 1, used = 1.6, proven with a metric or strong verb = 2.2) on an asymptotic curve, so keyword stuffing cannot max this out.",
+      kind: distinct >= 18 ? "positive" : distinct >= 8 ? "neutral" : "negative",
+    },
+    {
+      label: `${depth3Count} proven, ${depth2Count} used, ${depth1Count} list-only`,
+      detail:
+        depth3Count >= 5
+          ? "Skills shown in bullets with metrics or strong action verbs carry the most weight."
+          : "Skills named only in a list carry the least weight — use them in project/experience bullets to raise this.",
+      kind: depth3Count >= 5 ? "positive" : depth3Count >= 1 ? "neutral" : "negative",
+    },
+    {
+      label: `Covers ${categoriesCovered} of ${CATEGORY_NAMES.length} skill categories`,
+      detail:
+        missingCategories.length === 0
+          ? "Full category coverage: languages, frontend, backend, databases, cloud/DevOps, tools and concepts."
+          : `No skills detected in: ${missingCategories.join(", ")}.`,
+      kind:
+        categoriesCovered >= 6
+          ? "positive"
+          : categoriesCovered >= 4
+            ? "neutral"
+            : "negative",
+    },
+  ];
 
   return {
     score: clampScore(
@@ -632,6 +677,7 @@ const scoreSkills = (foundSkills, depthMap) => {
     distinct,
     categoriesCovered,
     depth3Count,
+    factors,
   };
 };
 
@@ -645,12 +691,38 @@ const scoreKeywords = (foundSkills) => {
   const matchedCore = CORE_EXPECTED_KEYWORDS.filter((k) =>
     foundSkills.has(k)
   );
+  const missingCore = CORE_EXPECTED_KEYWORDS.filter(
+    (k) => !foundSkills.has(k)
+  );
   const coverage = matchedCore.length / CORE_EXPECTED_KEYWORDS.length;
+
+  const factors = [
+    {
+      label: `Matches ${matchedCore.length} of ${CORE_EXPECTED_KEYWORDS.length} core keywords`,
+      detail:
+        "The core set is what software-role ATS screens search for; coverage is curved (half the set scores 64) because nobody legitimately has all 30.",
+      kind:
+        matchedCore.length >= 18
+          ? "positive"
+          : matchedCore.length >= 10
+            ? "neutral"
+            : "negative",
+    },
+  ];
+  if (missingCore.length > 0) {
+    factors.push({
+      label: `Missing: ${missingCore.slice(0, 5).join(", ")}${missingCore.length > 5 ? ` and ${missingCore.length - 5} more` : ""}`,
+      detail:
+        "Each missing core keyword is a screen this resume can fail before a human reads it.",
+      kind: "negative",
+    });
+  }
 
   return {
     score: clampScore(100 * Math.pow(coverage, 0.65)),
     matchedCore,
     coverage,
+    factors,
   };
 };
 
@@ -680,53 +752,189 @@ const scoreFormat = ({
   sections, contact, lines, wordCount, flesch, grammar, spellingCount,
 }) => {
   let score = 0;
+  const factors = [];
 
-  if (sections.skills.present) score += 9;
-  if (sections.experience.present) score += 9;
-  if (sections.projects.present) score += 9;
-  if (sections.education.present) score += 9;
-  if (sections.summary.present) score += 4;
+  /* Sections (40): four core sections at 9, summary at 4. */
+  const sectionPoints = [
+    ["skills", "Skills", 9],
+    ["experience", "Experience", 9],
+    ["projects", "Projects", 9],
+    ["education", "Education", 9],
+    ["summary", "Summary", 4],
+  ];
+  let sectionsEarned = 0;
+  const missingSections = [];
+  for (const [key, label, points] of sectionPoints) {
+    if (sections[key].present) {
+      score += points;
+      sectionsEarned += points;
+    } else {
+      missingSections.push(label);
+    }
+  }
+  factors.push({
+    label: `Sections: ${5 - missingSections.length} of 5 present (+${sectionsEarned}/40)`,
+    detail:
+      missingSections.length === 0
+        ? "Skills, experience, projects, education and summary are all clearly headed, so an ATS can file every line."
+        : `Missing a clear ${missingSections.join(", ")} section — unheaded content is hard for an ATS to file.`,
+    kind:
+      missingSections.length === 0
+        ? "positive"
+        : missingSections.length <= 2
+          ? "neutral"
+          : "negative",
+  });
 
-  if (contact.email) score += 6;
-  if (contact.phone) score += 5;
-  if (contact.linkedin) score += 4;
-  if (contact.github) score += 3;
+  /* Contact block (18): email 6, phone 5, LinkedIn 4, GitHub 3. */
+  const contactPoints = [
+    ["email", "Email", 6],
+    ["phone", "Phone", 5],
+    ["linkedin", "LinkedIn", 4],
+    ["github", "GitHub", 3],
+  ];
+  let contactEarned = 0;
+  const missingContact = [];
+  for (const [key, label, points] of contactPoints) {
+    if (contact[key]) {
+      score += points;
+      contactEarned += points;
+    } else {
+      missingContact.push(label);
+    }
+  }
+  factors.push({
+    label: `Contact block (+${contactEarned}/18)`,
+    detail:
+      missingContact.length === 0
+        ? "Email, phone, LinkedIn and GitHub are all present and machine-readable."
+        : `Missing: ${missingContact.join(", ")}.`,
+    kind:
+      missingContact.length === 0
+        ? "positive"
+        : missingContact.length <= 2
+          ? "neutral"
+          : "negative",
+  });
 
   const bulletLines = lines.filter((l) =>
     /^[•\-*▪◦·]/.test(l) || l.includes(" • ")
   ).length;
-  if (bulletLines >= 5) score += 8;
-  else if (bulletLines >= 1) score += 4;
+  let bulletPoints = 0;
+  if (bulletLines >= 5) bulletPoints = 8;
+  else if (bulletLines >= 1) bulletPoints = 4;
+  score += bulletPoints;
+  factors.push({
+    label: `${bulletLines} bullet line${bulletLines === 1 ? "" : "s"} (+${bulletPoints}/8)`,
+    detail:
+      bulletLines >= 5
+        ? "Accomplishments are bulleted, the easiest structure for recruiters and parsers to scan."
+        : "Few or no bullets — accomplishments buried in paragraphs get skimmed past.",
+    kind: bulletLines >= 5 ? "positive" : bulletLines >= 1 ? "neutral" : "negative",
+  });
 
-  if (wordCount >= 300 && wordCount <= 1200) score += 14;
+  let lengthPoints = 0;
+  if (wordCount >= 300 && wordCount <= 1200) lengthPoints = 14;
   else if (
     (wordCount >= 200 && wordCount < 300) ||
     (wordCount > 1200 && wordCount <= 1600)
   )
-    score += 10;
+    lengthPoints = 10;
   else if (
     (wordCount >= 120 && wordCount < 200) ||
     (wordCount > 1600 && wordCount <= 2200)
   )
-    score += 5;
+    lengthPoints = 5;
+  score += lengthPoints;
+  factors.push({
+    label: `${wordCount} words (+${lengthPoints}/14)`,
+    detail:
+      lengthPoints === 14
+        ? "Length sits in the ideal 300-1200 word band for ATS parsing."
+        : wordCount < 300
+          ? "Thin for an ATS — expand project and experience bullets toward 400-800 words."
+          : "Long — key points risk being buried; trim toward one dense page.",
+    kind: lengthPoints === 14 ? "positive" : lengthPoints >= 10 ? "neutral" : "negative",
+  });
 
-  if (flesch >= 30 && flesch <= 75) score += 10;
+  let readabilityPoints;
+  if (flesch >= 30 && flesch <= 75) readabilityPoints = 10;
   else if ((flesch >= 20 && flesch < 30) || (flesch > 75 && flesch <= 85))
-    score += 7;
-  else if ((flesch >= 10 && flesch < 20) || flesch > 85) score += 4;
-  else score += 2;
+    readabilityPoints = 7;
+  else if ((flesch >= 10 && flesch < 20) || flesch > 85)
+    readabilityPoints = 4;
+  else readabilityPoints = 2;
+  score += readabilityPoints;
+  factors.push({
+    label: `Readability: Flesch ${Math.round(flesch)} (+${readabilityPoints}/10)`,
+    detail:
+      readabilityPoints === 10
+        ? "In the 30-75 band technical resumes should sit in — dense vocabulary, still scannable."
+        : flesch < 30
+          ? "Very dense sentences; shorter bullets would scan better."
+          : "Unusually simple prose for a technical resume; more specific detail would help.",
+    kind:
+      readabilityPoints === 10
+        ? "positive"
+        : readabilityPoints >= 7
+          ? "neutral"
+          : "negative",
+  });
 
   let style = 10;
-  style -= Math.min(6, grammar.weak.hits * 2);
-  style -= Math.min(3, grammar.buzzwords.hits);
-  style -= Math.min(3, Math.floor(grammar.passive / 2));
-  if (grammar.repeatedWords > 0) style -= 2;
-  if (spellingCount > 0) {
-    style -= Math.min(4, Math.round(spellingCount * 0.7));
+  const styleDeductions = [];
+  const weakDeduction = Math.min(6, grammar.weak.hits * 2);
+  if (weakDeduction > 0) {
+    style -= weakDeduction;
+    styleDeductions.push(
+      `weak phrases ×${grammar.weak.hits} (-${weakDeduction})`
+    );
   }
-  score += Math.max(0, style);
+  const buzzDeduction = Math.min(3, grammar.buzzwords.hits);
+  if (buzzDeduction > 0) {
+    style -= buzzDeduction;
+    styleDeductions.push(
+      `buzzwords ×${grammar.buzzwords.hits} (-${buzzDeduction})`
+    );
+  }
+  const passiveDeduction = Math.min(3, Math.floor(grammar.passive / 2));
+  if (passiveDeduction > 0) {
+    style -= passiveDeduction;
+    styleDeductions.push(
+      `passive voice ×${grammar.passive} (-${passiveDeduction})`
+    );
+  }
+  if (grammar.repeatedWords > 0) {
+    style -= 2;
+    styleDeductions.push(`repeated words (-2)`);
+  }
+  if (spellingCount > 0) {
+    const spellingDeduction = Math.min(
+      4,
+      Math.round(spellingCount * 0.7)
+    );
+    style -= spellingDeduction;
+    styleDeductions.push(
+      `spelling errors ×${spellingCount} (-${spellingDeduction})`
+    );
+  }
+  const styleEarned = Math.max(0, style);
+  score += styleEarned;
+  factors.push({
+    label: `Writing style (+${styleEarned}/10)`,
+    detail:
+      styleDeductions.length === 0
+        ? "No weak phrases, buzzwords, passive constructions or spelling errors deducted."
+        : `Deducted for ${styleDeductions.join(", ")}.`,
+    kind:
+      styleDeductions.length === 0
+        ? "positive"
+        : styleEarned >= 6
+          ? "neutral"
+          : "negative",
+  });
 
-  return clampScore(score);
+  return { score: clampScore(score), factors };
 };
 
 /*
@@ -759,18 +967,87 @@ const scoreExperience = ({
   timelineMonths,
 }) => {
   let score = 0;
+  const factors = [];
 
-  if (sections.experience.present) score += 25;
-  score += Math.min(10, roleMentions * 5);
-  score += Math.min(25, metrics * 4);
-  score += Math.min(15, actionVerbs.distinct);
-  if (dateMentions >= 2) score += 12;
-  else if (dateMentions === 1) score += 6;
-  if (timelineMonths >= 12) score += 6;
-  else if (timelineMonths >= 6) score += 3;
-  else if (timelineMonths >= 3) score += 2;
+  const sectionPoints = sections.experience.present ? 25 : 0;
+  score += sectionPoints;
+  factors.push({
+    label: sections.experience.present
+      ? `Experience section present (+${sectionPoints}/25)`
+      : "No experience section detected (+0/25)",
+    detail: sections.experience.present
+      ? "A headed experience/internship section is where ATS parsers look for work history."
+      : "Head the section \"Experience\" or \"Internships\" so parsers can file the work history.",
+    kind: sections.experience.present ? "positive" : "negative",
+  });
 
-  return clampScore(score);
+  const rolePoints = Math.min(10, roleMentions * 5);
+  score += rolePoints;
+  factors.push({
+    label: `${roleMentions} role title${roleMentions === 1 ? "" : "s"} mentioned (+${rolePoints}/10)`,
+    detail:
+      roleMentions >= 2
+        ? "Recognisable role titles (intern, developer, engineer...) anchor the work history."
+        : "Name the roles held — intern, developer, engineer — so the history reads as employment.",
+    kind: roleMentions >= 2 ? "positive" : roleMentions === 1 ? "neutral" : "negative",
+  });
+
+  const metricPoints = Math.min(25, metrics * 4);
+  score += metricPoints;
+  factors.push({
+    label: `${metrics} quantified result${metrics === 1 ? "" : "s"} (+${metricPoints}/25)`,
+    detail:
+      metrics >= 4
+        ? "Percentages, counts and gains a recruiter can verify — the strongest experience evidence there is."
+        : "Add numbers to bullets: percentages, user counts, time saved. Each measurable result earns points here.",
+    kind: metrics >= 4 ? "positive" : metrics >= 2 ? "neutral" : "negative",
+  });
+
+  const verbPoints = Math.min(15, actionVerbs.distinct);
+  score += verbPoints;
+  factors.push({
+    label: `${actionVerbs.distinct} distinct action verbs (+${verbPoints}/15)`,
+    detail:
+      actionVerbs.distinct >= 10
+        ? "Varied, ownership-style verbs drive the bullets instead of duty language."
+        : "Lead more bullets with distinct action verbs (built, automated, shipped...).",
+    kind:
+      actionVerbs.distinct >= 10
+        ? "positive"
+        : actionVerbs.distinct >= 5
+          ? "neutral"
+          : "negative",
+  });
+
+  const datePoints = dateMentions >= 2 ? 12 : dateMentions === 1 ? 6 : 0;
+  score += datePoints;
+  factors.push({
+    label: `${dateMentions} date${dateMentions === 1 ? "" : "s"} mentioned (+${datePoints}/12)`,
+    detail:
+      dateMentions >= 2
+        ? "Dated entries let parsers build an employment timeline."
+        : "Date each role (month + year) so parsers can build a timeline.",
+    kind: dateMentions >= 2 ? "positive" : dateMentions === 1 ? "neutral" : "negative",
+  });
+
+  const timelineBonus =
+    timelineMonths >= 12 ? 6 : timelineMonths >= 6 ? 3 : timelineMonths >= 3 ? 2 : 0;
+  score += timelineBonus;
+  factors.push({
+    label: `${timelineMonths} verified month${timelineMonths === 1 ? "" : "s"} of experience (+${timelineBonus}/6)`,
+    detail:
+      timelineMonths >= 6
+        ? "Month-precision date ranges (e.g. \"Aug 2025 - Mar 2026\") verify real duration; year-only spans do not count."
+        : "Only month-precision ranges (\"Aug 2025 - Mar 2026\") verify duration — year-only spans like \"2025 - 2026\" earn nothing here.",
+    kind:
+      timelineMonths >= 12
+        ? "positive"
+        : timelineMonths >= 3
+          ? "neutral"
+          : "negative",
+  });
+
+  return { score: clampScore(score), factors };
 };
 
 /*
@@ -792,17 +1069,89 @@ const scoreProjects = ({
   projectVerbCount,
 }) => {
   let score = 0;
+  const factors = [];
 
-  if (sections.projects.present) score += 20;
-  score += Math.min(21, projectEntries * 7);
-  score += Math.min(15, projectTechCount * 1.2);
-  if (contact.github) score += 7;
-  if (contact.urls.some((u) => !/github\.com/i.test(u))) score += 5;
-  score += Math.min(15, projectMetrics * 4);
-  score += Math.min(12, projectVerbCount * 1.5);
-  if (projectEntries >= 3 && contact.github) score += 5;
+  const sectionPoints = sections.projects.present ? 20 : 0;
+  score += sectionPoints;
+  factors.push({
+    label: sections.projects.present
+      ? `Projects section present (+${sectionPoints}/20)`
+      : "No projects section detected (+0/20)",
+    detail: sections.projects.present
+      ? "For students and freshers, projects are where proof of skill lives."
+      : "Add a headed Projects section — for freshers it carries the proof of skill.",
+    kind: sections.projects.present ? "positive" : "negative",
+  });
 
-  return clampScore(score);
+  const entryPoints = Math.min(21, projectEntries * 7);
+  score += entryPoints;
+  factors.push({
+    label: `${projectEntries} project entr${projectEntries === 1 ? "y" : "ies"} (+${entryPoints}/21)`,
+    detail:
+      projectEntries >= 3
+        ? "Three or more projects maxes this out — breadth of applied work."
+        : "Aim for 2-3 projects, each with its own title line.",
+    kind: projectEntries >= 3 ? "positive" : projectEntries >= 1 ? "neutral" : "negative",
+  });
+
+  const techPoints = Math.min(15, projectTechCount * 1.2);
+  score += techPoints;
+  factors.push({
+    label: `${projectTechCount} technologies named inside projects (+${Math.round(techPoints)}/15)`,
+    detail:
+      projectTechCount >= 8
+        ? "The stack is named where the work is described, not just listed — exactly what keyword screens reward."
+        : "Name the stack inside each project description, not only in the skills list.",
+    kind: projectTechCount >= 8 ? "positive" : projectTechCount >= 3 ? "neutral" : "negative",
+  });
+
+  const hasOtherUrl = contact.urls.some((u) => !/github\.com/i.test(u));
+  const linkPoints = (contact.github ? 7 : 0) + (hasOtherUrl ? 5 : 0);
+  score += linkPoints;
+  factors.push({
+    label: `Verifiable links (+${linkPoints}/12)`,
+    detail:
+      contact.github && hasOtherUrl
+        ? "GitHub plus a live/other URL — the work can be inspected directly."
+        : contact.github
+          ? "GitHub is linked; a live demo URL would earn the rest."
+          : "Link GitHub (and a live demo if there is one) so the work can be verified.",
+    kind: linkPoints === 12 ? "positive" : linkPoints > 0 ? "neutral" : "negative",
+  });
+
+  const metricPoints = Math.min(15, projectMetrics * 4);
+  score += metricPoints;
+  factors.push({
+    label: `${projectMetrics} quantified outcome${projectMetrics === 1 ? "" : "s"} in projects (+${metricPoints}/15)`,
+    detail:
+      projectMetrics >= 3
+        ? "Project bullets carry numbers — users, percentages, scale."
+        : "Give projects measurable outcomes: users, load-time cuts, accuracy, scale.",
+    kind: projectMetrics >= 3 ? "positive" : projectMetrics >= 1 ? "neutral" : "negative",
+  });
+
+  const verbPoints = Math.min(12, projectVerbCount * 1.5);
+  score += verbPoints;
+  factors.push({
+    label: `${projectVerbCount} distinct action verbs in projects (+${Math.round(verbPoints)}/12)`,
+    detail:
+      projectVerbCount >= 6
+        ? "Project bullets are driven by varied action verbs."
+        : "Lead project bullets with distinct action verbs (built, deployed, optimized...).",
+    kind: projectVerbCount >= 6 ? "positive" : projectVerbCount >= 3 ? "neutral" : "negative",
+  });
+
+  const portfolioBonus = projectEntries >= 3 && contact.github ? 5 : 0;
+  score += portfolioBonus;
+  if (portfolioBonus > 0) {
+    factors.push({
+      label: `Verifiable-portfolio bonus (+${portfolioBonus}/5)`,
+      detail: "3+ projects and a GitHub link: a portfolio a recruiter can actually open.",
+      kind: "positive",
+    });
+  }
+
+  return { score: clampScore(score), factors };
 };
 
 /*
@@ -1466,10 +1815,10 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
   /* ---- scores ---- */
   const skills = scoreSkills(foundSkills, depthMap);
   const keywords = scoreKeywords(foundSkills);
-  const formatScore = scoreFormat({
+  const format = scoreFormat({
     sections, contact, lines, wordCount, flesch, grammar, spellingCount,
   });
-  const experienceScore = scoreExperience({
+  const experience = scoreExperience({
     sections,
     roleMentions: countRoleMentions(tokens),
     metrics,
@@ -1477,10 +1826,13 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     dateMentions: countDateMentions(normalized),
     timelineMonths: timeline.totalExperienceMonths,
   });
-  const projectsScore = scoreProjects({
+  const projects = scoreProjects({
     sections, projectEntries, projectTechCount, contact, projectMetrics,
     projectVerbCount,
   });
+  const formatScore = format.score;
+  const experienceScore = experience.score;
+  const projectsScore = projects.score;
 
   /*
    * atsScore — weighted blend:
@@ -1495,6 +1847,51 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
       experienceScore * 0.15 +
       projectsScore * 0.15
   );
+
+  /*
+   * Phase B explainability: the "Why this score?" breakdown. Each
+   * component carries its score, blend weight, contribution in ATS
+   * points (1 decimal) and the factor list its scoring function
+   * produced from the actual findings. Contributions are reconciled
+   * to sum EXACTLY to atsScore: raw contributions (score x weight)
+   * are floored to tenths and the remaining tenths distributed by
+   * largest fractional remainder (removed from the smallest when the
+   * rounded ATS total sits below the floored sum). Without this, the
+   * displayed parts can total 80.3 against a headline 80 — a rounding
+   * artifact that reads as a bug in an explainability panel.
+   */
+  const breakdownComponents = [
+    { component: "Skills", score: skills.score, weight: 0.25, factors: skills.factors },
+    { component: "Keywords", score: keywords.score, weight: 0.25, factors: keywords.factors },
+    { component: "Format", score: formatScore, weight: 0.2, factors: format.factors },
+    { component: "Experience", score: experienceScore, weight: 0.15, factors: experience.factors },
+    { component: "Projects", score: projectsScore, weight: 0.15, factors: projects.factors },
+  ];
+  const rawTenths = breakdownComponents.map(
+    (c) => c.score * c.weight * 10
+  );
+  const contributionTenths = rawTenths.map((t) => Math.floor(t));
+  let tenthsDiff =
+    atsScore * 10 -
+    contributionTenths.reduce((sum, t) => sum + t, 0);
+  const byRemainder = rawTenths
+    .map((t, i) => ({ i, remainder: t - Math.floor(t) }))
+    .sort((a, b) => b.remainder - a.remainder);
+  for (let k = 0; tenthsDiff > 0; k += 1) {
+    contributionTenths[byRemainder[k % byRemainder.length].i] += 1;
+    tenthsDiff -= 1;
+  }
+  for (let k = byRemainder.length - 1; tenthsDiff < 0; k -= 1) {
+    const idx = byRemainder[((k % byRemainder.length) + byRemainder.length) % byRemainder.length].i;
+    if (contributionTenths[idx] > 0) {
+      contributionTenths[idx] -= 1;
+      tenthsDiff += 1;
+    }
+  }
+  const scoreBreakdown = breakdownComponents.map((c, i) => ({
+    ...c,
+    contribution: contributionTenths[i] / 10,
+  }));
 
   const toneScore = scoreTone({ actionVerbs, confidentHits, grammar });
   const readabilityScore = clampScore(flesch);
@@ -1548,6 +1945,10 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     /* Additive Phase C field: Naive Bayes category prediction
      * (classifier.js, trained on 2,483 labeled resumes). */
     predictedCategory: classifyResume(resumeText),
+    /* Additive Phase B fields: explainability + bullet feedback.
+     * Neither feeds any score above — they narrate and coach. */
+    scoreBreakdown,
+    bulletAnalysis: analyzeBullets(resumeText, sections),
     jdMatch:
       typeof jobDescription === "string" && jobDescription.trim().length > 0
         ? matchJobDescription(foundSkills, resumeText, jobDescription)

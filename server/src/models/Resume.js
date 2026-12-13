@@ -100,6 +100,48 @@ const resumeSchema = new mongoose.Schema(
             default: "",
         },
 
+        /*
+         * Phase B explainability + Phase A/C additive fields, stored
+         * as-is (Mixed) so the Dashboard can render them from the
+         * stored document, not only from the upload response. Null /
+         * empty on AI-fallback and pre-Phase-B analyses; the UI hides
+         * each section when its field is absent.
+         */
+        scoreBreakdown: {
+            type: [mongoose.Schema.Types.Mixed],
+            default: null,
+        },
+
+        bulletAnalysis: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
+
+        predictedCategory: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
+
+        topSkills: {
+            type: [mongoose.Schema.Types.Mixed],
+            default: [],
+        },
+
+        topKeywords: {
+            type: [mongoose.Schema.Types.Mixed],
+            default: [],
+        },
+
+        timeline: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
+
+        spellingIssues: {
+            type: [mongoose.Schema.Types.Mixed],
+            default: [],
+        },
+
         matchedKeywords: [
             {
                 type: String,

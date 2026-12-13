@@ -64,6 +64,14 @@ const runAnalysis = async (resumeText, jobDescription = "") => {
       toneScore: null,
       readabilityScore: null,
       jdMatch: null,
+      /* Phase B explainability fields exist only on the local path. */
+      scoreBreakdown: null,
+      bulletAnalysis: null,
+      predictedCategory: null,
+      topSkills: [],
+      topKeywords: [],
+      timeline: null,
+      spellingIssues: [],
       engine: "ai-fallback",
     };
   }
@@ -104,6 +112,24 @@ const analysisFields = (analysis) => ({
     : [],
 
   engine: analysis.engine || "",
+
+  /*
+   * Phase B explainability + Phase A/C additive fields. Null/empty on
+   * the AI-fallback path; the Dashboard hides absent sections.
+   */
+  scoreBreakdown: analysis.scoreBreakdown ?? null,
+
+  bulletAnalysis: analysis.bulletAnalysis ?? null,
+
+  predictedCategory: analysis.predictedCategory ?? null,
+
+  topSkills: analysis.topSkills ?? [],
+
+  topKeywords: analysis.topKeywords ?? [],
+
+  timeline: analysis.timeline ?? null,
+
+  spellingIssues: analysis.spellingIssues ?? [],
 
   analyzed: true,
 });
@@ -323,6 +349,22 @@ export const matchJobDescription = async (req, res) => {
     const analysis = await runAnalysis(resumeText, jobDescription);
 
     Object.assign(resume, analysisFields(analysis));
+    /*
+     * Mixed-type paths: Mongoose does not deep-watch them, so mark
+     * them modified explicitly to guarantee the explainability fields
+     * persist on re-analysis of an existing document.
+     */
+    for (const path of [
+      "scoreBreakdown",
+      "bulletAnalysis",
+      "predictedCategory",
+      "topSkills",
+      "topKeywords",
+      "timeline",
+      "spellingIssues",
+    ]) {
+      resume.markModified(path);
+    }
     await resume.save();
 
     res.json({

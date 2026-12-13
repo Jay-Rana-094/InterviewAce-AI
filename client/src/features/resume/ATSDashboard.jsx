@@ -6,6 +6,9 @@ import ScoreProgress from "./ScoreProgress";
 import KeywordAnalysis from "./KeywordAnalysis";
 import ResumeInsights from "./ResumeInsights";
 import SummaryCard from "./AISummaryCard";
+import ExplainabilityPanel, {
+    PredictedCategoryChip,
+} from "./ExplainabilityPanel";
 import downloadATSReport from "./utils/downloadATSReport";
 import { Download, Cpu, Sparkles, Target } from "lucide-react";
 
@@ -113,9 +116,14 @@ const ATSDashboard = ({ analysis }) => {
     return (
         <ATSReport>
 
-            {/* Engine badge */}
+            {/* Engine badge + predicted category (own-NLP only) */}
 
-            <EngineBadge engine={analysis.engine} />
+            <div className="flex flex-wrap items-center gap-3">
+                <EngineBadge engine={analysis.engine} />
+                <PredictedCategoryChip
+                    predictedCategory={analysis.predictedCategory}
+                />
+            </div>
 
             {/* Hero */}
 
@@ -140,6 +148,12 @@ const ATSDashboard = ({ analysis }) => {
                 experienceScore={analysis.experienceScore}
                 projectsScore={analysis.projectsScore}
             />
+
+            {/* Phase B explainability: why this score, bullet
+                feedback, strongest skills, timeline, spelling.
+                Each card hides when its field is absent. */}
+
+            <ExplainabilityPanel analysis={analysis} />
 
             {/* Keywords */}
 
