@@ -17,13 +17,25 @@ const readJson = async (response) => {
   }
 };
 
-export const generateStudyPlan = async (userId, company, role, interviewDate) => {
+export const generateStudyPlan = async (
+  userId,
+  company,
+  role,
+  interviewDate,
+  focusSkills = []
+) => {
   const response = await fetch(`${BASE}/study-plan/generate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ userId, company, role, interviewDate }),
+    body: JSON.stringify({
+      userId,
+      company,
+      role,
+      interviewDate,
+      focusSkills,
+    }),
   });
 
   const data = await readJson(response);

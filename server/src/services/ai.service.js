@@ -358,6 +358,7 @@ export const generateStudyPlan = async ({
   interviews,
   weakTopics,
   strongTopics,
+  focusSkills = [],
   days,
   interviewDate,
 }) => {
@@ -372,6 +373,7 @@ DSA solved: ${dsaSolved} of ${dsaTotal}
 Average interview score: ${avgScore} / 100 (${interviews} interviews taken)
 Weakest DSA topics (prioritise these): ${weakTopics.join(", ") || "none measured yet"}
 Strongest DSA topics: ${strongTopics.join(", ") || "none measured yet"}
+Resume skill gaps to close (from NLP resume analysis): ${focusSkills.join(", ") || "none provided"}
 
 Build a plan of exactly ${days} days, one entry per day, from tomorrow up to the day before the interview. The last day must be a mock interview day.
 
@@ -393,6 +395,7 @@ Rules:
 
 - Exactly ${days} days, numbered 1 to ${days} in order. Do not include dates — they are filled in separately.
 - Weak topics get the earliest days and repeat later if the plan is long enough.
+- If resume skill gaps are listed, allocate concrete study/practice tasks to the most role-relevant gaps across the plan (learn the concept, build or configure something small with it, and prepare to explain it). Do not force every gap into a short plan; prioritise depth on the first few.
 - Mix DSA topics with core CS subjects the role needs: OOP, DBMS, Operating Systems, Computer Networks.
 - The last day's topic must be "Mock Interview" with tasks like taking a full mock interview and reviewing weak answers.
 - 2-3 concrete tasks per day, each naming something specific to do, not vague advice.

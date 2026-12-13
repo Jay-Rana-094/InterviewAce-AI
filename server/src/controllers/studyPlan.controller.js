@@ -46,7 +46,12 @@ const levelFromStats = (dsaSolved, avgScore, interviews) => {
 };
 
 // POST /api/study-plan/generate
-// Body: { userId, company, role, interviewDate: "YYYY-MM-DD" }
+// Body: { userId, company, role, interviewDate: "YYYY-MM-DD",
+//         focusSkills?: string[] }
+// focusSkills is optional and additive: the resume dashboard sends
+// its missing-keyword / role-fit gaps here so generation targets
+// them alongside the measured weak DSA topics. Existing callers
+// that omit it behave exactly as before.
 // Loads the user's real weak topics and interview average, then
 // starts the AI plan generation IN THE BACKGROUND and returns
 // immediately — the AI can take longer than Nginx's 60s proxy
@@ -54,7 +59,8 @@ const levelFromStats = (dsaSolved, avgScore, interviews) => {
 // the plan's status is "ready" (or "failed").
 export const generateStudyPlan = async (req, res) => {
   try {
-    const { userId, company, role, interviewDate } = req.body;
+    const { userId, company, role, interviewDate, focusSkills } =
+      req.body;
 
     if (!userId || !company || !role || !interviewDate) {
       return res.status(400).json({
@@ -135,6 +141,23 @@ export const generateStudyPlan = async (req, res) => {
 
     const level = levelFromStats(dsaSolved, avgScore, interviews);
 
+    /*
+     * Sanitize resume gap skills: strings only, trimmed, deduped
+     * case-insensitively, capped so a malformed client payload
+     * cannot bloat the prompt or the stored plan.
+     */
+    const cleanFocusSkills = Array.isArray(focusSkills)
+      ? [
+          ...new Map(
+            focusSkills
+              .filter((skill) => typeof skill === "string")
+              .map((skill) => skill.trim().slice(0, 80))
+              .filter(Boolean)
+              .map((skill) => [skill.toLowerCase(), skill])
+          ).values(),
+        ].slice(0, 12)
+      : [];
+
     // Each generation gets a unique id. The background job below
     // only writes if this id is still the latest — if another
     // generation started meanwhile, the stale job's update
@@ -152,6 +175,7 @@ export const generateStudyPlan = async (req, res) => {
         role: role.trim(),
         interviewDate,
         level,
+        focusSkills: cleanFocusSkills,
         status: "generating",
         error: "",
         generationId,
@@ -172,6 +196,7 @@ export const generateStudyPlan = async (req, res) => {
       interviews,
       weakTopics,
       strongTopics,
+      focusSkills: cleanFocusSkills,
       days: planDays,
       interviewDate,
     })

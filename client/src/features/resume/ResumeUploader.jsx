@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import ATSDashboard from "./ATSDashboard";
 import {
+    BookmarkPlus,
+    Building2,
     UploadCloud,
     FileText,
+    RefreshCw,
     Trash2,
     CheckCircle,
     Target,
@@ -14,10 +17,16 @@ import {
     uploadResume,
     deleteResume,
     matchJobDescription,
+    getResumeHistory,
+    listSavedJDs,
+    saveJD,
+    deleteSavedJD,
+    matchSavedJD,
 } from "@/api/resume.api";
 
 const ResumeUploader = () => {
     const { user } = useAuth();
+    const userId = user?._id || user?.id;
     const [file, setFile] = useState(null);
 
     const [uploading, setUploading] = useState(false);
@@ -32,6 +41,69 @@ const ResumeUploader = () => {
         useState("");
 
     const [matching, setMatching] = useState(false);
+
+    /* Phase D persistence state. */
+    const [historyData, setHistoryData] = useState(null);
+    const [savedJDs, setSavedJDs] = useState([]);
+    const [jdTitle, setJdTitle] = useState("");
+    const [jdCompany, setJdCompany] = useState("");
+    const [savingJD, setSavingJD] = useState(false);
+    const [matchingSavedId, setMatchingSavedId] = useState(null);
+    const [deletingSavedId, setDeletingSavedId] = useState(null);
+
+    /*
+     * History/library loads are supporting data: failures are
+     * logged and leave the upload/JD-match flows untouched.
+     */
+    const refreshHistory = useCallback(async () => {
+        if (!userId) return;
+
+        try {
+            const data = await getResumeHistory(userId);
+            setHistoryData(data);
+        } catch (err) {
+            console.error("Could not load resume history.", err);
+        }
+    }, [userId]);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        let cancelled = false;
+
+        Promise.allSettled([
+            getResumeHistory(userId),
+            listSavedJDs(userId),
+        ]).then(([historyResult, savedResult]) => {
+            if (cancelled) return;
+
+            if (historyResult.status === "fulfilled") {
+                setHistoryData(historyResult.value);
+            } else {
+                console.error(
+                    "Could not load resume history.",
+                    historyResult.reason
+                );
+            }
+
+            if (savedResult.status === "fulfilled") {
+                setSavedJDs(
+                    Array.isArray(savedResult.value.jds)
+                        ? savedResult.value.jds
+                        : []
+                );
+            } else {
+                console.error(
+                    "Could not load saved JDs.",
+                    savedResult.reason
+                );
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [userId]);
 
     const handleFileChange = (e) => {
         const selected = e.target.files[0];
@@ -63,12 +135,14 @@ const ResumeUploader = () => {
 
             const res = await uploadResume(
                 file,
-                user._id || user.id
+                userId
             );
 
             setUploadedResume(res.resume);
 
             setAnalysis(res.analysis);
+
+            await refreshHistory();
 
             toast.success("Resume analyzed successfully!");
         } catch (err) {
@@ -90,13 +164,15 @@ const ResumeUploader = () => {
             setMatching(true);
 
             const res = await matchJobDescription(
-                user._id || user.id,
+                userId,
                 jobDescription
             );
 
             setUploadedResume(res.resume);
 
             setAnalysis(res.analysis);
+
+            await refreshHistory();
 
             toast.success("Job description matched!");
         } catch (err) {
@@ -108,6 +184,91 @@ const ResumeUploader = () => {
             );
         } finally {
             setMatching(false);
+        }
+    };
+
+    const handleSaveJD = async () => {
+        if (!jobDescription.trim()) {
+            toast.error("Paste a job description first.");
+            return;
+        }
+
+        try {
+            setSavingJD(true);
+
+            const res = await saveJD(
+                userId,
+                jdTitle,
+                jdCompany,
+                jobDescription
+            );
+
+            setSavedJDs((current) => [res.jd, ...current]);
+            toast.success("Job description saved!");
+        } catch (err) {
+            console.error(err);
+            toast.error(
+                err.response?.data?.message ||
+                "Could not save the job description."
+            );
+        } finally {
+            setSavingJD(false);
+        }
+    };
+
+    const loadSavedJD = (jd) => {
+        setJobDescription(jd.text || "");
+        setJdTitle(jd.title || "");
+        setJdCompany(jd.company || "");
+    };
+
+    const handleMatchSavedJD = async (jd) => {
+        try {
+            setMatchingSavedId(jd._id);
+            loadSavedJD(jd);
+
+            const res = await matchSavedJD(jd._id, userId);
+
+            setSavedJDs((current) =>
+                current.map((item) =>
+                    item._id === res.jd._id ? res.jd : item
+                )
+            );
+
+            if (res.resume) setUploadedResume(res.resume);
+            if (res.analysis) setAnalysis(res.analysis);
+
+            await refreshHistory();
+            toast.success("Saved job matched!");
+        } catch (err) {
+            console.error(err);
+            toast.error(
+                err.response?.data?.message ||
+                "Saved JD matching failed."
+            );
+        } finally {
+            setMatchingSavedId(null);
+        }
+    };
+
+    const handleDeleteSavedJD = async (jd) => {
+        try {
+            setDeletingSavedId(jd._id);
+
+            await deleteSavedJD(jd._id, userId);
+
+            setSavedJDs((current) =>
+                current.filter((item) => item._id !== jd._id)
+            );
+            toast.success("Saved job deleted.");
+        } catch (err) {
+            console.error(err);
+            toast.error(
+                err.response?.data?.message ||
+                "Could not delete the saved job."
+            );
+        } finally {
+            setDeletingSavedId(null);
         }
     };
 
@@ -125,6 +286,8 @@ const ResumeUploader = () => {
             setAnalysis(null);
 
             setFile(null);
+
+            await refreshHistory();
 
             toast.success("Resume removed.");
         } catch {
@@ -268,7 +431,10 @@ const ResumeUploader = () => {
             </button>
             {analysis && (
                 <div className="mt-10">
-                    <ATSDashboard analysis={analysis} />
+                    <ATSDashboard
+                        analysis={analysis}
+                        historyData={historyData}
+                    />
                 </div>
             )}
 
@@ -337,6 +503,180 @@ const ResumeUploader = () => {
                             </>
                         )}
                     </button>
+
+                    {/* Phase D saved JD library */}
+                    <div className="mt-8 border-t border-slate-800 pt-8">
+                        <div className="mb-5 flex items-center gap-3">
+                            <BookmarkPlus
+                                size={24}
+                                className="text-violet-400"
+                            />
+                            <div>
+                                <h3 className="text-xl font-bold text-white">
+                                    Saved Job Library
+                                </h3>
+                                <p className="text-sm text-slate-400">
+                                    Keep target jobs and re-match them
+                                    against every new resume version.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <input
+                                type="text"
+                                value={jdTitle}
+                                onChange={(e) =>
+                                    setJdTitle(e.target.value)
+                                }
+                                placeholder="Job title (optional)"
+                                className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-violet-500"
+                            />
+                            <input
+                                type="text"
+                                value={jdCompany}
+                                onChange={(e) =>
+                                    setJdCompany(e.target.value)
+                                }
+                                placeholder="Company (optional)"
+                                className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-violet-500"
+                            />
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleSaveJD}
+                            disabled={
+                                savingJD || !jobDescription.trim()
+                            }
+                            className="mt-4 flex w-full items-center justify-center gap-3 rounded-2xl border border-violet-500/40 bg-violet-500/10 py-3.5 font-semibold text-violet-200 transition hover:bg-violet-500/20 disabled:opacity-50"
+                        >
+                            {savingJD ? (
+                                <>
+                                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-violet-200 border-t-transparent" />
+                                    Saving...
+                                </>
+                            ) : (
+                                <>
+                                    <BookmarkPlus size={19} />
+                                    Save this JD
+                                </>
+                            )}
+                        </button>
+
+                        {savedJDs.length > 0 ? (
+                            <div className="mt-6 space-y-3">
+                                {savedJDs.map((jd) => (
+                                    <div
+                                        key={jd._id}
+                                        onClick={() =>
+                                            loadSavedJD(jd)
+                                        }
+                                        className="cursor-pointer rounded-2xl border border-slate-800 bg-slate-800/50 p-5 transition hover:border-violet-500/40"
+                                        title="Load this JD into the box above"
+                                    >
+                                        <div className="flex flex-wrap items-start justify-between gap-4">
+                                            <div>
+                                                <h4 className="font-semibold text-white">
+                                                    {jd.title ||
+                                                        "Untitled role"}
+                                                </h4>
+                                                {jd.company && (
+                                                    <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-400">
+                                                        <Building2
+                                                            size={14}
+                                                        />
+                                                        {jd.company}
+                                                    </p>
+                                                )}
+                                                {jd.lastMatchedAt && (
+                                                    <p className="mt-1 text-xs text-slate-500">
+                                                        Last matched{" "}
+                                                        {new Date(
+                                                            jd.lastMatchedAt
+                                                        ).toLocaleDateString(
+                                                            "en-IN",
+                                                            {
+                                                                day: "numeric",
+                                                                month: "short",
+                                                                year: "numeric",
+                                                            }
+                                                        )}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {jd.lastMatchScore !=
+                                                null && (
+                                                <span className="rounded-full border border-violet-500/40 bg-violet-500/10 px-3 py-1 font-mono text-sm font-bold text-violet-300">
+                                                    {jd.lastMatchScore}%
+                                                    match
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="mt-4 flex flex-wrap gap-3">
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    matchingSavedId ===
+                                                    jd._id
+                                                }
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleMatchSavedJD(
+                                                        jd
+                                                    );
+                                                }}
+                                                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:opacity-60"
+                                            >
+                                                <RefreshCw
+                                                    size={15}
+                                                    className={
+                                                        matchingSavedId ===
+                                                        jd._id
+                                                            ? "animate-spin"
+                                                            : ""
+                                                    }
+                                                />
+                                                {matchingSavedId ===
+                                                jd._id
+                                                    ? "Matching..."
+                                                    : "Re-match"}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    deletingSavedId ===
+                                                    jd._id
+                                                }
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleDeleteSavedJD(
+                                                        jd
+                                                    );
+                                                }}
+                                                className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-60"
+                                            >
+                                                <Trash2 size={15} />
+                                                {deletingSavedId ===
+                                                jd._id
+                                                    ? "Deleting..."
+                                                    : "Delete"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="mt-5 text-sm text-slate-500">
+                                No saved jobs yet. Paste a JD above
+                                and save it to track your match over
+                                time.
+                            </p>
+                        )}
+                    </div>
                 </motion.div>
             )}
         </motion.div>

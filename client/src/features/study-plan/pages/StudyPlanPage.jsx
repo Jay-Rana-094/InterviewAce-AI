@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   Target,
   RefreshCw,
   GraduationCap,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -21,14 +22,37 @@ import AILoader from "@/features/interview/components/AILoader";
 
 const StudyPlanPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+
+  /*
+   * Phase D handoff from the resume dashboard: missing keywords +
+   * best-fit role gaps arrive as router state. They prefill the
+   * role, show as removable chips, and are sent to generation so
+   * the roadmap targets them. Direct visits behave as before.
+   */
+  const carriedFocusSkills = Array.isArray(
+    location.state?.focusSkills
+  )
+    ? location.state.focusSkills.filter(
+        (skill) => typeof skill === "string" && skill.trim()
+      )
+    : [];
+  const carriedFocusCount = carriedFocusSkills.length;
+
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [company, setCompany] = useState("");
-  const [role, setRole] = useState("Software Developer");
+  const [role, setRole] = useState(
+    location.state?.role || "Software Developer"
+  );
+  const [focusSkills, setFocusSkills] =
+    useState(carriedFocusSkills);
   const [interviewDate, setInterviewDate] = useState("");
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(
+    carriedFocusSkills.length > 0
+  );
   const pollRef = useRef(null);
 
   // Generation runs in the background on the server (the AI can
@@ -91,6 +115,15 @@ const StudyPlanPage = () => {
       .then((data) => {
         setPlan(data.plan || null);
 
+        // Preserve previously targeted gaps when regenerating,
+        // unless fresher gaps were just carried from the resume.
+        if (
+          carriedFocusCount === 0 &&
+          Array.isArray(data.plan?.focusSkills)
+        ) {
+          setFocusSkills(data.plan.focusSkills);
+        }
+
         // Resume waiting if a generation was already running
         // (e.g. the page was refreshed mid-generation).
         if (data.plan?.status === "generating") {
@@ -100,7 +133,7 @@ const StudyPlanPage = () => {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [user?._id, user?.id]);
+  }, [user?._id, user?.id, carriedFocusCount]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -111,7 +144,13 @@ const StudyPlanPage = () => {
 
     try {
       // Returns at once — the plan itself arrives via polling.
-      await generateStudyPlan(userId, company, role, interviewDate);
+      await generateStudyPlan(
+        userId,
+        company,
+        role,
+        interviewDate,
+        focusSkills
+      );
 
       startPolling(userId);
     } catch (err) {
@@ -203,6 +242,45 @@ const StudyPlanPage = () => {
             />
           </div>
 
+          {focusSkills.length > 0 && (
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">
+                Resume skill gaps to target
+              </label>
+
+              <p className="mb-3 text-sm text-slate-500">
+                Carried over from your resume analysis. Generation
+                will prioritise these alongside your weakest DSA
+                topics. Remove any you do not want included.
+              </p>
+
+              <div className="flex flex-wrap gap-2.5">
+                {focusSkills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-4 pr-2 text-sm font-semibold text-emerald-300"
+                  >
+                    {skill}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${skill}`}
+                      onClick={() =>
+                        setFocusSkills((current) =>
+                          current.filter(
+                            (item) => item !== skill
+                          )
+                        )
+                      }
+                      className="rounded-full p-0.5 transition hover:bg-emerald-500/20"
+                    >
+                      <X size={14} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-300">
               Interview date
@@ -269,6 +347,25 @@ const StudyPlanPage = () => {
         {plan.summary && (
           <p className="mt-4 max-w-2xl text-slate-200">{plan.summary}</p>
         )}
+
+        {Array.isArray(plan.focusSkills) &&
+          plan.focusSkills.length > 0 && (
+            <div className="mt-5">
+              <p className="mb-2 text-sm font-semibold text-slate-200">
+                Resume gaps targeted
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                {plan.focusSkills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold text-white"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
         <button
           onClick={() => setShowForm(true)}

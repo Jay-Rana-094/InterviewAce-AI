@@ -63,6 +63,14 @@ const studyPlanSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Resume skill gaps carried over from the NLP dashboard
+    // ("Build study plan for my gaps"). Empty for plans generated
+    // directly from this page; when present, generation targets
+    // these skills alongside the measured weak DSA topics.
+    focusSkills: {
+      type: [String],
+      default: [],
+    },
     // Generation runs in the background (the AI can take longer
     // than Nginx's 60s proxy timeout), so the page polls this
     // status until the plan is ready.

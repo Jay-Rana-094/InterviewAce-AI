@@ -7,6 +7,11 @@ import {
   deleteResume,
   generateResumePrep,
   matchJobDescription,
+  getResumeHistory,
+  createSavedJD,
+  listSavedJDs,
+  deleteSavedJD,
+  matchSavedJD,
 } from "../controllers/resume.controller.js";
 
 const router = express.Router();
@@ -19,6 +24,41 @@ router.post(
   "/upload",
   upload.single("resume"),
   uploadResume
+);
+
+/*
+GET
+/api/resume/history/:userId
+Previous analyzed versions + current point for the version graph.
+*/
+router.get(
+  "/history/:userId",
+  getResumeHistory
+);
+
+/*
+Saved JD library. These specific routes are declared before the
+legacy DELETE /:filename route for readability; ownership is
+enforced inside the controllers via userId.
+*/
+router.post(
+  "/jds",
+  createSavedJD
+);
+
+router.get(
+  "/jds/:userId",
+  listSavedJDs
+);
+
+router.post(
+  "/jds/:id/match",
+  matchSavedJD
+);
+
+router.delete(
+  "/jds/:id",
+  deleteSavedJD
 );
 
 /*

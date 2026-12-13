@@ -1,5 +1,15 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import {
+    Area,
+    AreaChart,
+    CartesianGrid,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from "recharts";
 import {
     AlertTriangle,
     BadgeCheck,
@@ -8,12 +18,16 @@ import {
     CheckCircle2,
     ChevronDown,
     Compass,
+    History,
     Layers,
     Lightbulb,
     ListChecks,
+    Map,
     Minus,
     SearchCheck,
     SpellCheck,
+    TrendingDown,
+    TrendingUp,
 } from "lucide-react";
 
 /*
@@ -706,6 +720,327 @@ const SpellingCard = ({ spellingIssues }) => {
 };
 
 /* ------------------------------------------------------------------ */
+/* Skill-gap -> Study Roadmap                                          */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Carry the analyzer's gaps into the Study Roadmap. Focus skills
+ * are the general missing keywords plus the best-fit role's gaps,
+ * deduped and capped; the study-plan page prefills the role, shows
+ * these as removable chips, and sends them to generation so the
+ * plan actually targets them (not just a visual handoff).
+ */
+const collectFocusSkills = (analysis) => {
+    const bestRole = Array.isArray(analysis?.roleFit)
+        ? analysis.roleFit.find(
+              (entry) => entry?.role === analysis.bestFitRole
+          ) || analysis.roleFit[0]
+        : null;
+
+    const candidates = [
+        ...(Array.isArray(analysis?.missingKeywords)
+            ? analysis.missingKeywords
+            : []),
+        ...(Array.isArray(bestRole?.missing) ? bestRole.missing : []),
+    ];
+
+    return [
+        ...new Map(
+            candidates
+                .filter(
+                    (skill) =>
+                        typeof skill === "string" && skill.trim()
+                )
+                .map((skill) => [
+                    skill.trim().toLowerCase(),
+                    skill.trim(),
+                ])
+        ).values(),
+    ].slice(0, 10);
+};
+
+const SkillGapRoadmapCard = ({ analysis }) => {
+    const navigate = useNavigate();
+    const focusSkills = collectFocusSkills(analysis);
+
+    if (focusSkills.length === 0) return null;
+
+    const role = analysis.bestFitRole || "Software Developer";
+
+    return (
+        <motion.div {...cardMotion} className={cardClass}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <Map className="text-emerald-400" size={28} />
+                    <div>
+                        <h2 className="text-2xl font-bold text-white">
+                            Close Your Skill Gaps
+                        </h2>
+                        <p className="text-slate-400">
+                            Turn these missing skills into a day-by-day
+                            study roadmap for {role}.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() =>
+                        navigate("/study-plan", {
+                            state: {
+                                focusSkills,
+                                role,
+                                source: "resume-gap",
+                            },
+                        })
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white transition hover:bg-emerald-700"
+                >
+                    <Map size={18} />
+                    Build study plan for my gaps
+                </button>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+                {focusSkills.map((skill) => (
+                    <span
+                        key={skill}
+                        className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300"
+                    >
+                        {skill}
+                    </span>
+                ))}
+            </div>
+        </motion.div>
+    );
+};
+
+/* ------------------------------------------------------------------ */
+/* Version history                                                     */
+/* ------------------------------------------------------------------ */
+
+const formatVersionDate = (value) => {
+    if (!value) return "Unknown date";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Unknown date";
+
+    return date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+};
+
+/*
+ * ATS score across resume versions. Data comes from
+ * GET /api/resume/history/:userId: archived snapshots oldest-first
+ * plus the current resume as the final point. Shows from a single
+ * point (with a hint); hides only when there is no data at all.
+ */
+export const VersionHistoryCard = ({ historyData }) => {
+    const history = Array.isArray(historyData?.history)
+        ? historyData.history
+        : [];
+    const points = [...history, historyData?.current]
+        .filter(
+            (point) =>
+                point && Number.isFinite(point.atsScore)
+        )
+        .map((point, index) => ({
+            ...point,
+            version: index + 1,
+            label: formatVersionDate(point.createdAt),
+        }));
+
+    if (points.length === 0) return null;
+
+    const latest = points[points.length - 1];
+    const previous = points[points.length - 2];
+    const delta = previous
+        ? latest.atsScore - previous.atsScore
+        : null;
+
+    return (
+        <motion.div {...cardMotion} className={cardClass}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <History className="text-cyan-400" size={28} />
+                    <div>
+                        <h2 className="text-2xl font-bold text-white">
+                            Version History
+                        </h2>
+                        <p className="text-slate-400">
+                            ATS score across your resume versions.
+                        </p>
+                    </div>
+                </div>
+
+                {delta !== null && (
+                    <span
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold ${
+                            delta >= 0
+                                ? "border-green-500/30 bg-green-500/15 text-green-400"
+                                : "border-red-500/30 bg-red-500/15 text-red-400"
+                        }`}
+                    >
+                        {delta >= 0 ? (
+                            <TrendingUp size={16} />
+                        ) : (
+                            <TrendingDown size={16} />
+                        )}
+                        {delta >= 0 ? "+" : ""}
+                        {delta} pts vs previous version
+                    </span>
+                )}
+            </div>
+
+            <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                        data={points}
+                        margin={{
+                            top: 10,
+                            right: 16,
+                            bottom: 0,
+                            left: -18,
+                        }}
+                    >
+                        <defs>
+                            <linearGradient
+                                id="versionAtsGradient"
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                            >
+                                <stop
+                                    offset="0%"
+                                    stopColor="#22d3ee"
+                                    stopOpacity={0.45}
+                                />
+                                <stop
+                                    offset="100%"
+                                    stopColor="#22d3ee"
+                                    stopOpacity={0.03}
+                                />
+                            </linearGradient>
+                        </defs>
+                        <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="rgba(148,163,184,0.15)"
+                        />
+                        <XAxis
+                            dataKey="label"
+                            tick={{ fill: "#94a3b8", fontSize: 12 }}
+                            tickLine={false}
+                            axisLine={false}
+                        />
+                        <YAxis
+                            domain={[0, 100]}
+                            tick={{ fill: "#94a3b8", fontSize: 12 }}
+                            tickLine={false}
+                            axisLine={false}
+                        />
+                        <Tooltip
+                            contentStyle={{
+                                backgroundColor: "#0f172a",
+                                border:
+                                    "1px solid rgba(148,163,184,0.25)",
+                                borderRadius: "12px",
+                                color: "#fff",
+                            }}
+                            formatter={(value) => [
+                                `${value}`,
+                                "ATS score",
+                            ]}
+                            labelFormatter={(_, payload) => {
+                                const point = payload?.[0]?.payload;
+                                return point
+                                    ? `Version ${point.version} · ${point.label}`
+                                    : "";
+                            }}
+                        />
+                        <Area
+                            type="monotone"
+                            dataKey="atsScore"
+                            stroke="#22d3ee"
+                            strokeWidth={3}
+                            fill="url(#versionAtsGradient)"
+                            dot={{
+                                r: 5,
+                                fill: "#22d3ee",
+                                stroke: "#0f172a",
+                                strokeWidth: 2,
+                            }}
+                            activeDot={{ r: 7 }}
+                        />
+                    </AreaChart>
+                </ResponsiveContainer>
+            </div>
+
+            {points.length === 1 && (
+                <p className="mt-4 text-sm text-slate-400">
+                    Upload a new version to track progress over time.
+                </p>
+            )}
+
+            <div className="mt-6 space-y-3">
+                {[...points].reverse().map((point, reverseIndex) => {
+                    const index = points.length - 1 - reverseIndex;
+                    const prior = points[index - 1];
+                    const pointDelta = prior
+                        ? point.atsScore - prior.atsScore
+                        : null;
+
+                    return (
+                        <div
+                            key={`${point.id || point.filename}-${index}`}
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-800/50 px-5 py-3.5"
+                        >
+                            <div>
+                                <p className="font-semibold text-white">
+                                    Version {point.version}
+                                    {index === points.length - 1
+                                        ? " · Current"
+                                        : ""}
+                                </p>
+                                <p className="text-sm text-slate-400">
+                                    {point.label}
+                                    {point.originalName
+                                        ? ` · ${point.originalName}`
+                                        : ""}
+                                    {point.bestFitRole
+                                        ? ` · ${point.bestFitRole}`
+                                        : ""}
+                                </p>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                {pointDelta !== null && (
+                                    <span
+                                        className={`text-sm font-semibold ${
+                                            pointDelta >= 0
+                                                ? "text-green-400"
+                                                : "text-red-400"
+                                        }`}
+                                    >
+                                        {pointDelta >= 0 ? "+" : ""}
+                                        {pointDelta}
+                                    </span>
+                                )}
+                                <span className="font-mono text-2xl font-bold text-cyan-300">
+                                    {point.atsScore}
+                                </span>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </motion.div>
+    );
+};
+
+/* ------------------------------------------------------------------ */
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -726,6 +1061,7 @@ const ExplainabilityPanel = ({ analysis }) => {
             analysis.topSkills.length > 0) ||
         (Array.isArray(analysis.roleFit) &&
             analysis.roleFit.length > 0) ||
+        collectFocusSkills(analysis).length > 0 ||
         (analysis.timeline?.entries?.length > 0) ||
         (Array.isArray(analysis.spellingIssues) &&
             analysis.spellingIssues.length > 0);
@@ -741,6 +1077,7 @@ const ExplainabilityPanel = ({ analysis }) => {
                 roleFit={analysis.roleFit}
                 bestFitRole={analysis.bestFitRole}
             />
+            <SkillGapRoadmapCard analysis={analysis} />
             <TimelineStrip timeline={analysis.timeline} />
             <SpellingCard spellingIssues={analysis.spellingIssues} />
         </>

@@ -50,3 +50,53 @@ export const matchJobDescription = async (userId, jobDescription) => {
 
   return response.data;
 };
+/* ---------------- Phase D: version history ---------------- */
+
+/*
+ * Previous analyzed versions (oldest to newest) plus the current
+ * resume point: { success, history, current }.
+ */
+export const getResumeHistory = async (userId) => {
+  const response = await API.get(`/resume/history/${userId}`);
+
+  return response.data;
+};
+
+/* ---------------- Phase D: saved JD library ---------------- */
+
+export const listSavedJDs = async (userId) => {
+  const response = await API.get(`/resume/jds/${userId}`);
+
+  return response.data;
+};
+
+export const saveJD = async (userId, title, company, text) => {
+  const response = await API.post("/resume/jds", {
+    userId,
+    title,
+    company,
+    text,
+  });
+
+  return response.data;
+};
+
+export const deleteSavedJD = async (jdId, userId) => {
+  const response = await API.delete(`/resume/jds/${jdId}`, {
+    data: { userId },
+  });
+
+  return response.data;
+};
+
+/*
+ * Match the stored resume against one saved JD. Returns
+ * { success, jd, jdMatch, resume, analysis }.
+ */
+export const matchSavedJD = async (jdId, userId) => {
+  const response = await API.post(`/resume/jds/${jdId}/match`, {
+    userId,
+  });
+
+  return response.data;
+};

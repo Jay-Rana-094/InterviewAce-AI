@@ -35,6 +35,12 @@ and must never be copied in.
   background, keeping both tails (300 positive-evidence + 100
   negative-evidence terms). Vocabulary union: 4,212 terms. Powers
   `classifier.js` / `predictedCategory`.
+- **`data/benchmark.js`** — Phase D ATS percentile bands from the
+  Kaggle INFORMATION-TECHNOLOGY subset (n = 120; nearest-rank
+  deciles, median 22, p90 33, max 56). Used only until at least 20
+  live InterviewAce local-engine analyses exist, and always
+  labelled as a public-resume benchmark in the UI because that
+  population differs from InterviewAce users.
 
 ## Method notes
 

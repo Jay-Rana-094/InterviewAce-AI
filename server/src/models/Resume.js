@@ -157,6 +157,17 @@ const resumeSchema = new mongoose.Schema(
             default: null,
         },
 
+        /*
+         * Phase D peer percentile, computed by the controller
+         * (live InterviewAce aggregate when sample is large enough,
+         * otherwise the labelled public benchmark). Null on AI
+         * fallback and older analyses.
+         */
+        percentile: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
+
         matchedKeywords: [
             {
                 type: String,

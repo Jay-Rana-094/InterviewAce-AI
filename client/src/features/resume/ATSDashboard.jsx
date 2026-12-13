@@ -8,9 +8,16 @@ import ResumeInsights from "./ResumeInsights";
 import SummaryCard from "./AISummaryCard";
 import ExplainabilityPanel, {
     PredictedCategoryChip,
+    VersionHistoryCard,
 } from "./ExplainabilityPanel";
 import downloadATSReport from "./utils/downloadATSReport";
-import { Download, Cpu, Sparkles, Target } from "lucide-react";
+import {
+    Download,
+    Cpu,
+    Sparkles,
+    Target,
+    Users,
+} from "lucide-react";
 
 /*
  * Which engine produced this analysis. Old stored analyses (pre-NLP)
@@ -110,7 +117,42 @@ const JDMatchCard = ({ analysis }) => {
     );
 };
 
-const ATSDashboard = ({ analysis }) => {
+/*
+ * Peer percentile with its basis labelled honestly. "live" means
+ * the aggregate of InterviewAce local-engine analyses; "benchmark"
+ * means the bundled public IT-resume reference population, which
+ * differs from our users and must not be presented as peer data.
+ */
+const PercentileLine = ({ percentile }) => {
+    if (
+        !percentile ||
+        !Number.isFinite(percentile.value) ||
+        !Number.isFinite(percentile.sampleSize)
+    ) {
+        return null;
+    }
+
+    const basisLabel =
+        percentile.basis === "live"
+            ? `based on ${percentile.sampleSize} resumes analyzed here`
+            : `benchmark: ${percentile.sampleSize} public IT resumes`;
+
+    return (
+        <p className="mt-4 flex flex-wrap items-center justify-center gap-2 text-center text-sm text-slate-400">
+            <Users size={16} className="text-cyan-400" />
+            <span>
+                Higher than{" "}
+                <span className="font-semibold text-cyan-300">
+                    {percentile.value}%
+                </span>{" "}
+                of analyzed resumes
+            </span>
+            <span className="text-slate-500">({basisLabel})</span>
+        </p>
+    );
+};
+
+const ATSDashboard = ({ analysis, historyData = null }) => {
     if (!analysis) return null;
 
     return (
@@ -131,6 +173,9 @@ const ATSDashboard = ({ analysis }) => {
 
                 <div className="xl:col-span-2">
                     <ATSScoreGauge score={analysis.atsScore} />
+                    <PercentileLine
+                        percentile={analysis.percentile}
+                    />
                 </div>
 
                 <div className="xl:col-span-3">
@@ -154,6 +199,10 @@ const ATSDashboard = ({ analysis }) => {
                 Each card hides when its field is absent. */}
 
             <ExplainabilityPanel analysis={analysis} />
+
+            {/* Phase D: ATS across archived + current versions */}
+
+            <VersionHistoryCard historyData={historyData} />
 
             {/* Keywords */}
 

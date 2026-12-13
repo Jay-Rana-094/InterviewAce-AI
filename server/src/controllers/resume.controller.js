@@ -1,13 +1,22 @@
 import fs from "fs";
 import path from "path";
+import mongoose from "mongoose";
 import { PDFParse } from "pdf-parse"; import mammoth from "mammoth";
 
 import Resume from "../models/Resume.js";
+import ResumeHistory from "../models/ResumeHistory.js";
+import { buildResumeHistorySnapshot } from "../utils/resumeHistorySnapshot.js";
+import SavedJD from "../models/SavedJD.js";
 import {
   analyzeResume,
   generateResumeInterviewPrep,
 } from "../services/ai.service.js";
 import { analyzeResumeLocal } from "../nlp/index.js";
+import {
+  ATS_BENCHMARK,
+  benchmarkPercentile,
+  livePercentile,
+} from "../nlp/data/benchmark.js";
 
 const extractResumeText = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -75,6 +84,8 @@ const runAnalysis = async (resumeText, jobDescription = "") => {
       /* Phase C role fit exists only on the local path. */
       roleFit: null,
       bestFitRole: null,
+      /* Percentile is calibrated to local-engine scores only. */
+      percentile: null,
       engine: "ai-fallback",
     };
   }
@@ -138,8 +149,152 @@ const analysisFields = (analysis) => ({
 
   bestFitRole: analysis.bestFitRole ?? null,
 
+  percentile: analysis.percentile ?? null,
+
   analyzed: true,
 });
+
+/* ------------------------------------------------------------------ */
+/* Phase D persistence helpers                                         */
+/* ------------------------------------------------------------------ */
+
+const isValidObjectId = (value) =>
+  typeof value === "string" && mongoose.Types.ObjectId.isValid(value);
+
+/*
+ * Archive the replaced resume's analysis before upload deletes it.
+ * History is valuable, but it must never block a successful upload:
+ * a failed archive is logged and the upload continues.
+ */
+const archiveResumeHistory = async (existingResume) => {
+  const snapshot = buildResumeHistorySnapshot(existingResume);
+  if (!snapshot) return false;
+
+  try {
+    await ResumeHistory.create(snapshot);
+    return true;
+  } catch (error) {
+    console.error("Could not archive resume history:", error.message);
+    return false;
+  }
+};
+
+/* Shape one version point for the history endpoint / chart. */
+const shapeVersionPoint = (doc) => {
+  if (!doc) return null;
+
+  const plain =
+    typeof doc.toObject === "function" ? doc.toObject() : doc;
+
+  return {
+    id: plain._id?.toString?.() || plain.id || null,
+    filename: plain.filename || "",
+    originalName: plain.originalName || plain.filename || "",
+    atsScore: plain.atsScore ?? null,
+    skillsScore: plain.skillsScore ?? null,
+    keywordScore: plain.keywordScore ?? null,
+    formatScore: plain.formatScore ?? null,
+    experienceScore: plain.experienceScore ?? null,
+    projectsScore: plain.projectsScore ?? null,
+    jdMatchScore: plain.jdMatchScore ?? null,
+    bestFitRole: plain.bestFitRole ?? null,
+    engine: plain.engine || "",
+    createdAt: plain.uploadedAt || plain.createdAt || null,
+  };
+};
+
+/*
+ * Peer percentile for a local-engine ATS score.
+ *
+ * Live basis wins once InterviewAce has at least 20 analyzed
+ * local-engine resumes: count(atsScore <= current) / total across
+ * all users' current Resume documents. Below that, use the bundled
+ * public benchmark bands and label the basis honestly. The current
+ * resume is saved before this runs, so it is included in the live
+ * sample. Percentile failure must never break upload/JD matching,
+ * so database errors fall back to the benchmark.
+ */
+const computePercentile = async (analysis) => {
+  if (
+    !analysis ||
+    analysis.engine !== "interviewace-nlp" ||
+    !Number.isFinite(analysis.atsScore)
+  ) {
+    return null;
+  }
+
+  try {
+    const liveFilter = {
+      analyzed: true,
+      engine: "interviewace-nlp",
+      atsScore: { $ne: null },
+    };
+
+    const total = await Resume.countDocuments(liveFilter);
+
+    if (total >= 20) {
+      const countAtOrBelow = await Resume.countDocuments({
+        ...liveFilter,
+        atsScore: { $lte: analysis.atsScore },
+      });
+
+      return {
+        value: livePercentile(
+          analysis.atsScore,
+          total,
+          countAtOrBelow
+        ),
+        basis: "live",
+        sampleSize: total,
+      };
+    }
+  } catch (error) {
+    console.error(
+      "Live percentile lookup failed, using benchmark:",
+      error.message
+    );
+  }
+
+  return {
+    value: benchmarkPercentile(analysis.atsScore),
+    basis: "benchmark",
+    sampleSize: ATS_BENCHMARK.sampleSize,
+  };
+};
+
+/*
+ * Attach percentile to both the response analysis and the stored
+ * Resume document. Persistence is best-effort: the computed value
+ * still returns to the client if the extra save fails.
+ */
+const attachPercentile = async (resume, analysis) => {
+  const percentile = await computePercentile(analysis);
+  analysis.percentile = percentile;
+
+  if (resume) {
+    resume.percentile = percentile;
+    resume.markModified?.("percentile");
+
+    try {
+      await resume.save();
+    } catch (error) {
+      console.error(
+        "Could not persist resume percentile:",
+        error.message
+      );
+    }
+  }
+
+  return percentile;
+};
+
+const MAX_SAVED_JDS_PER_USER = 50;
+const MAX_SAVED_JD_TEXT_LENGTH = 100000;
+
+const cleanShortText = (value, maxLength = 200) =>
+  typeof value === "string"
+    ? value.trim().slice(0, maxLength)
+    : "";
 
 export const uploadResume = async (req, res) => {
   try {
@@ -166,6 +321,12 @@ export const uploadResume = async (req, res) => {
     });
 
     if (existingResume) {
+      /*
+       * Phase D version tracking: preserve the previous analyzed
+       * version's scores before replacing its file/document.
+       */
+      await archiveResumeHistory(existingResume);
+
       if (fs.existsSync(existingResume.filePath)) {
         fs.unlinkSync(existingResume.filePath);
       }
@@ -189,6 +350,8 @@ export const uploadResume = async (req, res) => {
 
       ...analysisFields(analysis),
     });
+
+    await attachPercentile(resume, analysis);
 
     res.json({
       success: true,
@@ -370,13 +533,314 @@ export const matchJobDescription = async (req, res) => {
       "timeline",
       "spellingIssues",
       "roleFit",
+      "percentile",
     ]) {
       resume.markModified(path);
     }
     await resume.save();
+    await attachPercentile(resume, analysis);
 
     res.json({
       success: true,
+      resume,
+      analysis,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+/*
+GET /api/resume/history/:userId
+
+Previous analyzed versions (oldest to newest) plus the current
+Resume as a final point, so the client can draw one continuous
+ATS-over-versions graph. History contains score snapshots only.
+*/
+export const getResumeHistory = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid userId is required.",
+      });
+    }
+
+    const [historyDocs, currentResume] = await Promise.all([
+      ResumeHistory.find({ user: userId })
+        .sort({ createdAt: 1 })
+        .lean(),
+      Resume.findOne({ user: userId }).lean(),
+    ]);
+
+    const current =
+      currentResume?.analyzed &&
+      Number.isFinite(currentResume.atsScore)
+        ? shapeVersionPoint(currentResume)
+        : null;
+
+    res.json({
+      success: true,
+      history: historyDocs.map(shapeVersionPoint),
+      current,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not load resume history.",
+    });
+  }
+};
+
+/*
+POST /api/resume/jds
+Body: { userId, title, company, text }
+
+Save a job description to the user's library for repeated
+matching. Title/company are display metadata; text is required.
+*/
+export const createSavedJD = async (req, res) => {
+  try {
+    const { userId, title, company, text } = req.body;
+
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid userId is required.",
+      });
+    }
+
+    if (typeof text !== "string" || text.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Job description text is required.",
+      });
+    }
+
+    if (text.length > MAX_SAVED_JD_TEXT_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: "Job description text is too long.",
+      });
+    }
+
+    const existingCount = await SavedJD.countDocuments({
+      user: userId,
+    });
+
+    if (existingCount >= MAX_SAVED_JDS_PER_USER) {
+      return res.status(400).json({
+        success: false,
+        message: `Saved JD limit reached (${MAX_SAVED_JDS_PER_USER}). Delete one before saving another.`,
+      });
+    }
+
+    const trimmedText = text.trim();
+    const fallbackTitle =
+      trimmedText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find(Boolean)
+        ?.slice(0, 120) || "Untitled role";
+
+    const jd = await SavedJD.create({
+      user: userId,
+      title: cleanShortText(title) || fallbackTitle,
+      company: cleanShortText(company),
+      text: trimmedText,
+    });
+
+    res.status(201).json({
+      success: true,
+      jd,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not save the job description.",
+    });
+  }
+};
+
+/* GET /api/resume/jds/:userId — newest saved JDs first. */
+export const listSavedJDs = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid userId is required.",
+      });
+    }
+
+    const jds = await SavedJD.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      success: true,
+      jds,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not load saved job descriptions.",
+    });
+  }
+};
+
+/*
+DELETE /api/resume/jds/:id
+Body or query: { userId }
+
+Ownership is part of the delete filter, so one user cannot delete
+another user's saved JD by guessing its id.
+*/
+export const deleteSavedJD = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.body?.userId || req.query?.userId;
+
+    if (!isValidObjectId(id) || !isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid JD id and userId are required.",
+      });
+    }
+
+    const deleted = await SavedJD.findOneAndDelete({
+      _id: id,
+      user: userId,
+    });
+
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "Saved job description not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Saved job description deleted.",
+      jd: deleted,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not delete the saved job description.",
+    });
+  }
+};
+
+/*
+POST /api/resume/jds/:id/match
+Body: { userId }
+
+Match the user's current stored resume against one saved JD with
+the local NLP engine. Updates the saved JD's cached match result
+and, like POST /jd-match, refreshes the stored Resume analysis so
+the dashboard result survives reloads. Returns the updated JD and
+jdMatch, plus resume/analysis for immediate dashboard rendering.
+*/
+export const matchSavedJD = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId } = req.body;
+
+    if (!isValidObjectId(id) || !isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid JD id and userId are required.",
+      });
+    }
+
+    const jd = await SavedJD.findOne({
+      _id: id,
+      user: userId,
+    });
+
+    if (!jd) {
+      return res.status(404).json({
+        success: false,
+        message: "Saved job description not found.",
+      });
+    }
+
+    const resume = await Resume.findOne({ user: userId });
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "No resume found. Upload your resume from the Dashboard first.",
+      });
+    }
+
+    if (!fs.existsSync(resume.filePath)) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Your saved resume file is missing. Please upload your resume again from the Dashboard.",
+      });
+    }
+
+    const resumeText = await extractResumeText({
+      originalname: resume.originalName,
+      path: resume.filePath,
+    });
+
+    const analysis = analyzeResumeLocal(resumeText, jd.text);
+
+    if (!analysis.jdMatch) {
+      return res.status(500).json({
+        success: false,
+        message: "Could not match this job description.",
+      });
+    }
+
+    Object.assign(resume, analysisFields(analysis));
+    for (const path of [
+      "scoreBreakdown",
+      "bulletAnalysis",
+      "predictedCategory",
+      "topSkills",
+      "topKeywords",
+      "timeline",
+      "spellingIssues",
+      "roleFit",
+      "percentile",
+    ]) {
+      resume.markModified(path);
+    }
+    await resume.save();
+    await attachPercentile(resume, analysis);
+
+    jd.lastMatchScore = analysis.jdMatch.score;
+    jd.lastMatchedAt = new Date();
+    jd.jdMatchedKeywords = analysis.jdMatch.matchedKeywords || [];
+    jd.jdMissingKeywords = analysis.jdMatch.missingKeywords || [];
+    await jd.save();
+
+    res.json({
+      success: true,
+      jd,
+      jdMatch: analysis.jdMatch,
       resume,
       analysis,
     });
