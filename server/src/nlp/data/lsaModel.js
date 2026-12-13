@@ -1,6 +1,6 @@
 /*
  * GENERATED FILE — do not edit by hand.
- * Produced by ~/workspace/nlp-datasets/build-lsa-model.mjs on
+ * Produced by server/scripts/build-lsa-model.mjs on
  * 2026-12-13 from:
  *   - Kaggle Resume Dataset (snehaanbhawal, via HF mirror;
  *     CC0 / apache-2.0): 2483 resumes, 24 categories

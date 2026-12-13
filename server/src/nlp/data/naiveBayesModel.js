@@ -1,6 +1,6 @@
 /*
  * GENERATED FILE — do not edit by hand.
- * Produced by ~/workspace/nlp-datasets/build-derived-data.mjs from:
+ * Produced by server/scripts/build-derived-data.mjs from:
  *   - Kaggle Resume Dataset (snehaanbhawal, via HF mirror;
  *     CC0 / apache-2.0): 2483 resumes, 24 categories
  *   - HF oksomu/role-radar-dataset (apache-2.0):

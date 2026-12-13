@@ -20,7 +20,6 @@ export const googleLogin = async (req, res) => {
       });
     }
 console.log("========== GOOGLE LOGIN ==========");
-console.log("Backend Client ID:", process.env.GOOGLE_CLIENT_ID);
 console.log("Credential received:", credential ? "YES" : "NO");
     const ticket = await client.verifyIdToken({
       idToken: credential,

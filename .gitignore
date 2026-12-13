@@ -30,3 +30,6 @@ uploads/
 server/src/temp/
 
 *.log
+
+# Raw NLP training datasets + reports — never commit (see server/scripts/README.md)
+server/scripts/nlp-datasets/
