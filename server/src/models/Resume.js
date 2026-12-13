@@ -82,6 +82,17 @@ const resumeSchema = new mongoose.Schema(
             default: null,
         },
 
+        /*
+         * Phase E3 LSA semantic match score (0-100, additive beside
+         * jdMatchScore, never blended). Null when no JD matched, on
+         * AI fallback, or when the LSA model had no vocabulary
+         * overlap to score.
+         */
+        jdSemanticScore: {
+            type: Number,
+            default: null,
+        },
+
         jdMatchedKeywords: [
             {
                 type: String,

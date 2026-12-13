@@ -25,3 +25,8 @@ export { parseTimeline } from "./timeline.js";
 export { classifyResume } from "./classifier.js";
 export { analyzeBullets } from "./bullets.js";
 export { ROLE_PROFILES, scoreRoleFit } from "./roles.js";
+export {
+  embedText,
+  semanticSimilarity,
+  calibrateSemanticScore,
+} from "./semantic.js";

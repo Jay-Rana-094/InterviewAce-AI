@@ -128,6 +128,10 @@ const analysisFields = (analysis) => ({
 
   jdMatchScore: analysis.jdMatch ? analysis.jdMatch.score : null,
 
+  jdSemanticScore: analysis.jdMatch
+    ? analysis.jdMatch.semanticScore ?? null
+    : null,
+
   jdMatchedKeywords: analysis.jdMatch
     ? analysis.jdMatch.matchedKeywords
     : [],
@@ -653,11 +657,13 @@ const analysisFromResume = (resume) => {
       resume.jdMatchScore != null
         ? {
             score: resume.jdMatchScore,
+            semanticScore: resume.jdSemanticScore ?? null,
             matchedKeywords: resume.jdMatchedKeywords ?? [],
             missingKeywords: resume.jdMissingKeywords ?? [],
           }
         : null,
     jdMatchScore: resume.jdMatchScore ?? null,
+    jdSemanticScore: resume.jdSemanticScore ?? null,
     jdMatchedKeywords: resume.jdMatchedKeywords ?? [],
     jdMissingKeywords: resume.jdMissingKeywords ?? [],
     engine: resume.engine || "",
@@ -938,6 +944,7 @@ export const matchSavedJD = async (req, res) => {
     await attachPercentile(resume, analysis);
 
     jd.lastMatchScore = analysis.jdMatch.score;
+    jd.lastSemanticScore = analysis.jdMatch.semanticScore ?? null;
     jd.lastMatchedAt = new Date();
     jd.jdMatchedKeywords = analysis.jdMatch.matchedKeywords || [];
     jd.jdMissingKeywords = analysis.jdMatch.missingKeywords || [];

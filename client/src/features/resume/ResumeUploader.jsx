@@ -1065,6 +1065,19 @@ const ResumeUploader = () => {
                                                         % match
                                                     </span>
                                                 )}
+
+                                                {jd.lastSemanticScore !=
+                                                    null && (
+                                                    <span
+                                                        className="rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 py-1 font-mono text-sm font-bold text-cyan-300"
+                                                        title="Semantic (meaning-based) match from the latest run"
+                                                    >
+                                                        {
+                                                            jd.lastSemanticScore
+                                                        }
+                                                        % semantic
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
 

@@ -720,12 +720,15 @@ const downloadATSReport = (
   /* ------------------------------------------------------- */
 
   /*
-   * In-session analyses carry jdMatch { score, matchedKeywords,
-   * missingKeywords }; a stored resume carries jdMatchScore /
-   * jdMatchedKeywords / jdMissingKeywords. Accept either shape.
+   * In-session analyses carry jdMatch { score, semanticScore,
+   * matchedKeywords, missingKeywords }; a stored resume carries
+   * jdMatchScore / jdSemanticScore / jdMatchedKeywords /
+   * jdMissingKeywords. Accept either shape.
    */
   const jdScore =
     analysis.jdMatch?.score ?? analysis.jdMatchScore;
+  const jdSemanticScore =
+    analysis.jdMatch?.semanticScore ?? analysis.jdSemanticScore;
   const jdMatched =
     analysis.jdMatch?.matchedKeywords ??
     analysis.jdMatchedKeywords ??
@@ -746,6 +749,21 @@ const downloadATSReport = (
 
     checkPage(18);
     y = drawProgressBar(doc, y, "JD Match", jdScore);
+
+    /* Phase E3: LSA semantic score beside the headline match. */
+    if (Number.isFinite(jdSemanticScore)) {
+      checkPage(30);
+      y = drawProgressBar(
+        doc,
+        y,
+        "Semantic Match",
+        jdSemanticScore
+      );
+      drawWrapped(
+        "Meaning-based match - understands related terms, trained on 4,983 resumes and job descriptions. Shown beside the keyword match, not blended into it.",
+        { color: [100, 100, 100], gapAfter: 6 }
+      );
+    }
 
     if (Array.isArray(jdMatched) && jdMatched.length > 0) {
       drawSubhead("Matched JD Keywords");

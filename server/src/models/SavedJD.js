@@ -40,6 +40,12 @@ const savedJDSchema = new mongoose.Schema(
             default: null,
         },
 
+        /* Phase E3 LSA semantic score from the latest match. */
+        lastSemanticScore: {
+            type: Number,
+            default: null,
+        },
+
         lastMatchedAt: {
             type: Date,
             default: null,

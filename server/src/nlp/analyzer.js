@@ -72,6 +72,7 @@ import { checkSpelling } from "./spellcheck.js";
 import { parseTimeline } from "./timeline.js";
 import { analyzeBullets } from "./bullets.js";
 import { scoreRoleFit } from "./roles.js";
+import { semanticSimilarity } from "./semantic.js";
 
 /* ------------------------------------------------------------------ */
 /* Skill matching                                                      */
@@ -1574,6 +1575,11 @@ const buildSummary = (facts) => {
  * under 40, an unrelated JD near 0. Matched/missing chips stay
  * dictionary-based: they must name concrete skills, which a vector
  * cannot.
+ *
+ * 3. Semantic score (semanticScore, Phase E3, additive): LSA
+ *    meaning-based similarity (semantic.js), displayed beside the
+ *    blended score and NEVER blended into it. Null when either
+ *    document has no in-vocabulary terms for the LSA model.
  */
 const SKILL_FEATURE_WEIGHT = 2;
 const CONCEPT_WEIGHT = 0.6;
@@ -1622,6 +1628,10 @@ const matchJobDescription = (foundSkills, resumeText, jobDescription) => {
     100 * Math.pow(Math.max(0, cosine - 0.02) / 0.98, 0.4)
   );
 
+  /* Phase E3 additive semantic score; never feeds the blend. */
+  const semanticScore =
+    semanticSimilarity(resumeText, jobDescription)?.score ?? null;
+
   if (jdSkills.size === 0) {
     /*
      * No dictionary skills in the JD: coverage is 0 and there are no
@@ -1634,6 +1644,7 @@ const matchJobDescription = (foundSkills, resumeText, jobDescription) => {
       score: clampScore(0.45 * cosineScore),
       coverageScore: 0,
       cosineScore,
+      semanticScore,
       matchedKeywords: [],
       missingKeywords: [],
     };
@@ -1686,6 +1697,7 @@ const matchJobDescription = (foundSkills, resumeText, jobDescription) => {
     score: clampScore(0.55 * coverageScore + 0.45 * cosineScore),
     coverageScore,
     cosineScore,
+    semanticScore,
     matchedKeywords: weighted
       .filter((s) => s.inResume)
       .sort(byWeight)

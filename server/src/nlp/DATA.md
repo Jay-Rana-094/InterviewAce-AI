@@ -41,6 +41,24 @@ and must never be copied in.
   live InterviewAce local-engine analyses exist, and always
   labelled as a public-resume benchmark in the UI because that
   population differs from InterviewAce users.
+- **`data/lsaModel.js`** — Phase E3 semantic JD matching: Latent
+  Semantic Analysis term embeddings. Truncated SVD (k = 96,
+  randomized SVD with oversampling 16 + 2 power iterations, seed
+  42) of the TF-IDF term-document matrix over the full corpus
+  (N = 4,983), vocabulary 8,500 stemmed terms (df 5 … 40% of
+  documents, capped by TF-IDF energy), document columns
+  L2-normalized. Rows of U·Σ stored int8-quantized with per-row
+  scales, base64 (~1.2 MB); singular values also stored because
+  runtime embedding tempers component c by σ_c^-0.5 (effective
+  U·√Σ geometry — raw U·Σ lets the generic first component,
+  σ₁ = 19.1 vs σ₉₆ = 2.0, swamp topical signal). Powers
+  `semantic.js` / `jdMatch.semanticScore`, displayed beside the
+  keyword JD score and never blended into it. Quantization cost
+  measured at training time: cosine delta mean 0.0003, max 0.0013
+  on calibration/corpus pairs. Calibration pairs (hand-written,
+  outside the corpus) and the raw-cosine → 0–100 curve are
+  documented in `semantic.js`; the training script reprints the
+  pairs on every run so the curve can be re-derived.
 
 ## Method notes
 
@@ -95,9 +113,13 @@ and must never be copied in.
 ```bash
 cd ~/workspace/nlp-datasets
 node build-derived-data.mjs
+node build-lsa-model.mjs
 ```
 
-Regenerates both `data/` files plus `skill-candidates.md` and
-`calibration-report.md` beside the script. Deterministic (fixed
-seed). Skill-mining candidates are review-only — the script never
-edits `skillsDictionary.js`.
+`build-derived-data.mjs` regenerates the IDF + Naive Bayes files
+plus `skill-candidates.md` and `calibration-report.md` beside the
+script. `build-lsa-model.mjs` regenerates `data/lsaModel.js` and
+prints calibration pairs + quantization error — re-check the
+score curve in `semantic.js` against them after retraining. Both
+deterministic (fixed seed). Skill-mining candidates are
+review-only — the script never edits `skillsDictionary.js`.

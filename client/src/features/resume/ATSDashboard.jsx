@@ -47,13 +47,21 @@ const EngineBadge = ({ engine }) => {
 
 /*
  * JD match result. In-session analyses carry analysis.jdMatch
- * ({ score, matchedKeywords, missingKeywords }); a stored resume
- * carries jdMatchScore / jdMatchedKeywords / jdMissingKeywords.
- * Accept either shape; render nothing when no match has been run.
+ * ({ score, semanticScore, matchedKeywords, missingKeywords }); a
+ * stored resume carries jdMatchScore / jdSemanticScore /
+ * jdMatchedKeywords / jdMissingKeywords. Accept either shape;
+ * render nothing when no match has been run.
+ *
+ * Phase E3 semanticScore is the LSA meaning-based match, shown
+ * beside the headline score and never blended into it. It hides
+ * when null (older analyses, AI fallback, no vocabulary overlap).
  */
 const JDMatchCard = ({ analysis }) => {
     const score = analysis.jdMatch?.score ?? analysis.jdMatchScore;
     if (score == null) return null;
+
+    const semanticScore =
+        analysis.jdMatch?.semanticScore ?? analysis.jdSemanticScore;
 
     const matched =
         analysis.jdMatch?.matchedKeywords ??
@@ -91,6 +99,24 @@ const JDMatchCard = ({ analysis }) => {
                     {score}%
                 </span>
             </div>
+
+            {Number.isFinite(semanticScore) && (
+                <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-5 py-4">
+                    <span className="font-mono text-2xl font-bold text-cyan-300">
+                        {semanticScore}%
+                    </span>
+                    <div>
+                        <p className="text-sm font-semibold text-cyan-200">
+                            Semantic match
+                        </p>
+                        <p className="text-sm text-slate-400">
+                            Meaning-based match — understands related
+                            terms, trained on 4,983 resumes and job
+                            descriptions.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {matched.length > 0 && (
                 <div className="mb-6">
