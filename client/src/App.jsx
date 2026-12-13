@@ -14,6 +14,8 @@ import CodingWorkspace from "@/features/dsa/workspace/CodingWorkspace";
 import TopicPage from "@/pages/dsa/TopicPage";
 import CompaniesPage from "@/features/companies/pages/CompaniesPage";
 import CompanyProblems from "@/features/companies/pages/CompanyProblems";
+import CompanyPacksPage from "@/features/companies/pages/CompanyPacksPage";
+import PublicProfilePage from "@/features/profile/pages/PublicProfilePage";
 import AnalyticsPage from "@/features/analytics/pages/AnalyticsPage";
 import HRQuestionsPage from "@/features/hr/pages/HRQuestionsPage";
 import ResumeInterviewPage from "@/features/resume-interview/pages/ResumeInterviewPage";
@@ -29,6 +31,7 @@ const ROUTE_ORDER = {
   "/dashboard": 0,
   "/dsa": 1,
   "/companies": 2,
+  "/company-packs": 2.2,
   "/analytics": 3,
   "/reports": 4,
   "/interviews": 5,
@@ -150,6 +153,17 @@ function App() {
           }
         />
 
+        {/* Public shareable profile — no auth required */}
+
+        <Route
+          path="/u/:username"
+          element={
+            <AnimatedPage>
+              <PublicProfilePage />
+            </AnimatedPage>
+          }
+        />
+
         {/* Protected Layout */}
 
         <Route
@@ -205,6 +219,11 @@ function App() {
           <Route
             path="/companies/:company"
             element={<CompanyProblems />}
+          />
+
+          <Route
+            path="/company-packs"
+            element={<CompanyPacksPage />}
           />
 
           <Route

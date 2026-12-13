@@ -97,6 +97,7 @@ const CompanyProblems = () => {
       </div>
       <CompanyQuestionTable
         questions={googleQuestions}
+        company={currentCompany.name}
       />
     </div>
   );

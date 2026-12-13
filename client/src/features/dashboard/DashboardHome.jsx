@@ -10,6 +10,7 @@ import Achievements from "./components/Charts/Achievements";
 
 import ResumeSection from "@/features/resume/ResumeSection";
 import ShareProgressCard from "./components/ShareProgressCard";
+import RemindersBanner from "./components/RemindersBanner";
 
 const container = {
   hidden: {},
@@ -33,6 +34,10 @@ const DashboardHome = () => {
       animate="show"
       className="space-y-8"
     >
+
+      <motion.div variants={item}>
+        <RemindersBanner />
+      </motion.div>
 
       <motion.div variants={item} className="flex justify-end">
         <ShareProgressCard />

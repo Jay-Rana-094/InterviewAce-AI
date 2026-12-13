@@ -81,6 +81,25 @@ const userSchema = new mongoose.Schema(
       enum: ["local", "google"],
       default: "local",
     },
+
+    // Shareable public profile (/u/:username). Username is
+    // claimed explicitly by the user; sparse unique so users
+    // without one don't collide. profilePublic defaults off —
+    // nothing is public until the user opts in.
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+      match: /^[a-z0-9-]{3,30}$/,
+      default: undefined,
+    },
+
+    profilePublic: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

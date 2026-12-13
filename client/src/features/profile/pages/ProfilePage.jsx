@@ -5,6 +5,7 @@ import QuickStats from "../components/QuickStats";
 import Achievements from "../components/Achievements";
 import RecentActivity from "../components/RecentActivity";
 import EditProfileModal from "../components/EditProfileModal";
+import ShareProfileCard from "../components/ShareProfileCard";
 
 import { getReport } from "@/services/reportService";
 import {
@@ -89,6 +90,14 @@ const ProfilePage = () => {
       />
 
       <QuickStats report={report} />
+
+      {/* Keyed so the card picks up username/visibility once the
+          profile fetch lands (initial user is from localStorage). */}
+      <ShareProfileCard
+        key={`${user?.username || ""}-${Boolean(user?.profilePublic)}`}
+        user={user}
+        onUpdated={handleProfileUpdated}
+      />
 
       <Achievements report={report} />
 

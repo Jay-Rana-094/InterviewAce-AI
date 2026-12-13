@@ -16,6 +16,8 @@ import reportRoutes from "./routes/report.routes.js";
 import studyPlanRoutes from "./routes/studyPlan.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
+import companiesRoutes from "./routes/companies.routes.js";
+import remindersRoutes from "./routes/reminders.routes.js";
 
 const app = express();
 
@@ -61,6 +63,10 @@ app.use("/api/study-plan", studyPlanRoutes);
 app.use("/api/profile", profileRoutes);
 
 app.use("/api/upload", uploadRoutes);
+
+app.use("/api/companies", companiesRoutes);
+
+app.use("/api/reminders", remindersRoutes);
 
 app.use(
   "/api/company-analytics",

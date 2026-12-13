@@ -1,3 +1,6 @@
+// Company question catalog (45 companies, 2,824 questions).
+// Mirrored server-side in server/src/data/companyCatalog.js for
+// the Company Packs endpoint — keep the two in sync.
 const companies = [
   {
     "id": 1,

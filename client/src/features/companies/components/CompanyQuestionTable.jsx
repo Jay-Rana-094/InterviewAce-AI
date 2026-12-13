@@ -11,7 +11,7 @@ const difficultyColor = {
   Hard: "text-red-400",
 };
 
-const CompanyQuestionTable = ({ questions }) => {
+const CompanyQuestionTable = ({ questions, company }) => {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
@@ -114,7 +114,12 @@ const CompanyQuestionTable = ({ questions }) => {
 
                 <button
                   onClick={() =>
-                    navigate(`/workspace/${question.id}`)
+                    // Carry the company into the workspace so a
+                    // solve here is attributed to this company
+                    // (Company Packs progress reads that tag).
+                    navigate(`/workspace/${question.id}`, {
+                      state: { company },
+                    })
                   }
                   className="rounded-xl bg-blue-600 px-5 py-2 font-semibold transition hover:bg-blue-700"
                 >

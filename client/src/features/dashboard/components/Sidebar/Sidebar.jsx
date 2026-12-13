@@ -11,6 +11,7 @@ import {
   Map,
   Code2,
   Building2,
+  Package,
   BarChart3,
   FileText,
   User,
@@ -56,6 +57,11 @@ const menu = [
     title: "Companies",
     icon: Building2,
     path: "/companies",
+  },
+  {
+    title: "Company Packs",
+    icon: Package,
+    path: "/company-packs",
   },
   {
     title: "Analytics",

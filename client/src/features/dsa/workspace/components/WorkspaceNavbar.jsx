@@ -1,5 +1,5 @@
 import { ArrowLeft, Play, Send, Sparkles } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import sampleProblems from "../data/sampleProblems";
 import { runCode } from "@/services/codeRunner";
 import { saveProgress } from "@/services/progressService";
@@ -8,6 +8,7 @@ const WorkspaceNavbar = () => {
   const { id } = useParams();
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const problem = sampleProblems[id];
   const handleRun = async () => {
@@ -57,7 +58,14 @@ const WorkspaceNavbar = () => {
         title: problem.title,
         topic: problem.topic,
         difficulty: problem.difficulty,
-        company: problem.company || "General",
+        // Company attribution: the company page the user came
+        // from (Company Packs progress), else the problem's
+        // first tagged company, else General.
+        company:
+          location.state?.company ||
+          problem.companies?.[0] ||
+          problem.company ||
+          "General",
         language: window.editorState.getLanguage(),
       });
 

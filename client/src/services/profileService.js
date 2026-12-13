@@ -28,3 +28,42 @@ export const updateProfile = async (userId, data) => {
 
   return res.json();
 };
+/* ---------------- Shareable public profile ---------------- */
+
+// Errors carry the server's message (400 validation, 409 taken)
+// so the UI can toast it verbatim.
+const postProfile = async (path, body) => {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(data.message || "Request failed.");
+  }
+
+  return data;
+};
+
+export const claimUsername = (userId, username) =>
+  postProfile("/claim", { userId, username });
+
+export const setProfileVisibility = (userId, profilePublic) =>
+  postProfile("/visibility", { userId, profilePublic });
+
+// Public page data; resolves null on 404 (not found OR not
+// public — the server deliberately answers both the same way).
+export const getPublicProfile = async (username) => {
+  const res = await fetch(
+    `${BASE}/public/${encodeURIComponent(username)}`
+  );
+
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Could not load profile.");
+
+  const data = await res.json();
+  return data.profile;
+};

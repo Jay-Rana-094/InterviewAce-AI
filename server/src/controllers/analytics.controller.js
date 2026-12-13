@@ -1,11 +1,13 @@
 import Interview from "../models/Interview.js";
 import UserProgress from "../models/userProgress.model.js";
+import {
+  dayKey,
+  computeLevel,
+  activeDayKeys,
+  computeStreak,
+} from "../utils/userStats.js";
 
 const IST_TIMEZONE = "Asia/Kolkata";
-
-// "YYYY-MM-DD" in IST, so a day means Jay's day, not UTC's.
-const dayKey = (date) =>
-  date.toLocaleDateString("en-CA", { timeZone: IST_TIMEZONE });
 
 // Canonical DSA curriculum totals (same source as topic mastery).
 const TOPIC_TOTALS = {
@@ -59,66 +61,14 @@ export const getDashboardStats = async (req, res) => {
     const solved = progress?.solvedProblems || [];
     const dsaSolved = solved.length;
 
-    // Level from real activity only: Easy solve 1 pt, Medium 2,
-    // Hard 3, completed interview 10. Bands are cumulative point
-    // thresholds for Levels 1-10; the bar is progress to the
-    // next level. Nothing here is hardcoded per user.
-    const DIFFICULTY_POINTS = { Easy: 1, Medium: 2, Hard: 3 };
-    const LEVEL_THRESHOLDS = [0, 10, 30, 60, 100, 150, 220, 300, 400, 500];
-
-    const points =
-      solved.reduce(
-        (sum, problem) =>
-          sum + (DIFFICULTY_POINTS[problem.difficulty] || 0),
-        0
-      ) +
-      interviews * 10;
-
-    let levelIndex = 0;
-    for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) {
-      if (points >= LEVEL_THRESHOLDS[i]) levelIndex = i;
-    }
-
-    const levelFloor = LEVEL_THRESHOLDS[levelIndex];
-    const nextLevelFloor = LEVEL_THRESHOLDS[levelIndex + 1];
-    const level = {
-      level: levelIndex + 1,
-      points,
-      pointsToNextLevel:
-        nextLevelFloor === undefined ? 0 : nextLevelFloor - points,
-      progress:
-        nextLevelFloor === undefined
-          ? 100
-          : Math.round(
-              ((points - levelFloor) / (nextLevelFloor - levelFloor)) * 100
-            ),
-    };
+    // Level from real activity only (see utils/userStats.js —
+    // shared with the public profile so both always agree).
+    const level = computeLevel(solved, interviews);
 
     // Days with any activity: a completed interview or a solved problem.
-    const activeDays = new Set();
+    const activeDays = activeDayKeys(completed, solved);
 
-    completed.forEach((interview) => {
-      activeDays.add(
-        dayKey(new Date(interview.completedAt || interview.createdAt))
-      );
-    });
-
-    solved.forEach((problem) => {
-      activeDays.add(dayKey(new Date(problem.solvedAt)));
-    });
-
-    // Streak: count back from today (or yesterday if nothing done today).
-    let streak = 0;
-    const cursor = new Date();
-
-    if (!activeDays.has(dayKey(cursor))) {
-      cursor.setDate(cursor.getDate() - 1);
-    }
-
-    while (activeDays.has(dayKey(cursor))) {
-      streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    }
+    const streak = computeStreak(activeDays);
 
     const todayKey = dayKey(new Date());
 
