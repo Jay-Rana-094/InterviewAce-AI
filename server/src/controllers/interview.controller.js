@@ -1,4 +1,12 @@
+import mongoose from "mongoose";
 import Interview from "../models/Interview.js";
+import {
+  ACTIVE_INTERVIEW_STATUSES,
+  checkpointInterviewTimer,
+  isActiveInterviewStatus,
+  isStaleInterview,
+  serializeInterview,
+} from "../utils/interviewSession.js";
 
 import {
   generateInterviewQuestions,
@@ -60,6 +68,31 @@ export const createInterview = async (req, res) => {
       }));
     }
 
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid userId.",
+      });
+    }
+
+    // One resumable interview at a time. Starting a new one is
+    // an explicit replacement, so any older unfinished session
+    // is abandoned instead of competing for the floating timer.
+    const now = new Date();
+    await Interview.updateMany(
+      {
+        user: userId,
+        status: { $in: ACTIVE_INTERVIEW_STATUSES },
+      },
+      {
+        $set: {
+          status: "abandoned",
+          abandonedAt: now,
+          lastActivityAt: now,
+        },
+      }
+    );
+
     const interview = await Interview.create({
       user: userId,
       company,
@@ -69,16 +102,231 @@ export const createInterview = async (req, res) => {
       type,
       questions,
       totalQuestions: questions.length,
+      status: "in-progress",
+      currentQuestionIndex: 0,
+      startedAt: now,
+      lastActivityAt: now,
+      elapsedSeconds: 0,
+      timerAnchorAt: now,
     });
 
     res.status(201).json({
       success: true,
       interviewId: interview._id,
-      interview,
+      interview: serializeInterview(interview),
     });
   } catch (error) {
     console.error(error);
 
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+/* ---------------- ACTIVE SESSION ---------------- */
+
+// GET /api/interview/active/:userId
+// The one resumable session for this user, if any. Legacy
+// "pending" interviews count as in-progress.
+export const getActiveInterview = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid userId.",
+      });
+    }
+
+    const interview = await Interview.findOne({
+      user: userId,
+      status: { $in: ACTIVE_INTERVIEW_STATUSES },
+    }).sort({ lastActivityAt: -1, updatedAt: -1, createdAt: -1 });
+
+    res.json({
+      success: true,
+      interview: interview ? serializeInterview(interview) : null,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const loadOwnedInterview = async (id, userId) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) return null;
+
+  const interview = await Interview.findById(id);
+  if (!interview) return null;
+  if (userId && String(interview.user) !== String(userId)) {
+    return null;
+  }
+  return interview;
+};
+
+// PATCH /api/interview/:id/progress
+// Persists the exact resume point: current question, optional
+// draft answer for a question, and per-question elapsed time.
+// Also checkpoints the total interview clock.
+export const updateInterviewProgress = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      userId,
+      currentQuestionIndex,
+      questionIndex,
+      answer,
+      questionElapsedSeconds,
+      resumeStale = false,
+    } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid userId.",
+      });
+    }
+
+    const interview = await loadOwnedInterview(id, userId);
+    if (!interview) {
+      return res.status(404).json({
+        success: false,
+        message: "Interview not found.",
+      });
+    }
+
+    if (!isActiveInterviewStatus(interview.status)) {
+      return res.status(409).json({
+        success: false,
+        message: "This interview is no longer in progress.",
+        interview: serializeInterview(interview),
+      });
+    }
+
+    const totalQuestions =
+      interview.totalQuestions || interview.questions.length;
+    const nextIndex = Number(currentQuestionIndex);
+
+    if (
+      currentQuestionIndex !== undefined &&
+      (!Number.isInteger(nextIndex) ||
+        nextIndex < 0 ||
+        nextIndex >= totalQuestions)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid current question index.",
+      });
+    }
+
+    const answerIndex = Number(questionIndex);
+    if (
+      answer !== undefined &&
+      (!Number.isInteger(answerIndex) ||
+        !interview.questions[answerIndex])
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid question index.",
+      });
+    }
+
+    const wasStale = isStaleInterview(interview);
+    checkpointInterviewTimer(interview, {
+      excludeGap: Boolean(resumeStale && wasStale),
+    });
+
+    if (currentQuestionIndex !== undefined) {
+      interview.currentQuestionIndex = nextIndex;
+    }
+
+    if (answer !== undefined) {
+      interview.questions[answerIndex].answer = String(answer ?? "");
+    }
+
+    const elapsedIndex =
+      questionIndex !== undefined ? answerIndex : nextIndex;
+    if (
+      questionElapsedSeconds !== undefined &&
+      Number.isInteger(elapsedIndex) &&
+      interview.questions[elapsedIndex]
+    ) {
+      const elapsed = Math.max(
+        0,
+        Math.floor(Number(questionElapsedSeconds) || 0)
+      );
+      interview.questions[elapsedIndex].elapsedSeconds = Math.max(
+        interview.questions[elapsedIndex].elapsedSeconds || 0,
+        elapsed
+      );
+    }
+
+    await interview.save();
+
+    res.json({
+      success: true,
+      interview: serializeInterview(interview),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// POST /api/interview/:id/abandon { userId }
+export const abandonInterview = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.body?.userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid userId.",
+      });
+    }
+
+    const interview = await loadOwnedInterview(
+      req.params.id,
+      req.body?.userId
+    );
+
+    if (!interview) {
+      return res.status(404).json({
+        success: false,
+        message: "Interview not found.",
+      });
+    }
+
+    if (interview.status === "completed") {
+      return res.status(409).json({
+        success: false,
+        message: "A completed interview cannot be abandoned.",
+        interview: serializeInterview(interview),
+      });
+    }
+
+    if (isActiveInterviewStatus(interview.status)) {
+      checkpointInterviewTimer(interview);
+      interview.status = "abandoned";
+      interview.abandonedAt = new Date();
+      interview.lastActivityAt = interview.abandonedAt;
+      await interview.save();
+    }
+
+    res.json({
+      success: true,
+      interview: serializeInterview(interview),
+    });
+  } catch (error) {
+    console.error(error);
     res.status(500).json({
       success: false,
       message: error.message,
@@ -101,7 +349,7 @@ export const getInterview = async (req, res) => {
 
     res.json({
       success: true,
-      interview,
+      interview: serializeInterview(interview),
     });
   } catch (error) {
     console.error(error);
@@ -118,14 +366,28 @@ export const getInterview = async (req, res) => {
 export const saveAnswer = async (req, res) => {
   try {
     const { id } = req.params;
-    const { questionIndex, answer } = req.body;
+    const {
+      userId,
+      questionIndex,
+      answer,
+      currentQuestionIndex,
+      questionElapsedSeconds,
+    } = req.body;
 
-    const interview = await Interview.findById(id);
+    const interview = await loadOwnedInterview(id, userId);
 
     if (!interview) {
       return res.status(404).json({
         success: false,
         message: "Interview not found.",
+      });
+    }
+
+    if (!isActiveInterviewStatus(interview.status)) {
+      return res.status(409).json({
+        success: false,
+        message: "This interview is no longer in progress.",
+        interview: serializeInterview(interview),
       });
     }
 
@@ -136,13 +398,30 @@ export const saveAnswer = async (req, res) => {
       });
     }
 
-    interview.questions[questionIndex].answer = answer;
+    checkpointInterviewTimer(interview);
+    interview.questions[questionIndex].answer = String(answer ?? "");
+
+    if (
+      Number.isInteger(currentQuestionIndex) &&
+      currentQuestionIndex >= 0 &&
+      currentQuestionIndex < interview.questions.length
+    ) {
+      interview.currentQuestionIndex = currentQuestionIndex;
+    }
+
+    if (questionElapsedSeconds !== undefined) {
+      interview.questions[questionIndex].elapsedSeconds = Math.max(
+        interview.questions[questionIndex].elapsedSeconds || 0,
+        Math.max(0, Math.floor(Number(questionElapsedSeconds) || 0))
+      );
+    }
 
     await interview.save();
 
     res.json({
       success: true,
       message: "Answer saved successfully.",
+      interview: serializeInterview(interview),
     });
   } catch (error) {
     console.error(error);
@@ -167,6 +446,31 @@ export const evaluateInterviewController = async (req, res) => {
       });
     }
 
+    if (interview.status === "completed") {
+      return res.json({
+        success: true,
+        evaluation: {
+          overallScore: interview.overallScore,
+          communication: interview.communication,
+          technicalKnowledge: interview.technicalKnowledge,
+          problemSolving: interview.problemSolving,
+          confidence: interview.confidence,
+          strengths: interview.strengths,
+          weaknesses: interview.weaknesses,
+          feedback: interview.aiFeedback,
+        },
+        interview: serializeInterview(interview),
+      });
+    }
+
+    if (!isActiveInterviewStatus(interview.status)) {
+      return res.status(409).json({
+        success: false,
+        message: "This interview is no longer in progress.",
+        interview: serializeInterview(interview),
+      });
+    }
+
     const evaluation = await evaluateInterview(interview);
 
     interview.overallScore = evaluation.overallScore;
@@ -183,15 +487,21 @@ export const evaluateInterviewController = async (req, res) => {
 
     interview.totalScore = evaluation.overallScore;
 
+    checkpointInterviewTimer(interview);
     interview.status = "completed";
-
+    interview.currentQuestionIndex = Math.max(
+      0,
+      interview.questions.length - 1
+    );
     interview.completedAt = new Date();
+    interview.lastActivityAt = interview.completedAt;
 
     await interview.save();
 
     res.json({
       success: true,
       evaluation,
+      interview: serializeInterview(interview),
     });
   } catch (error) {
     console.error(error);

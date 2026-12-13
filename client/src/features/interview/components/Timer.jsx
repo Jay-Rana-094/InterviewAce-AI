@@ -1,26 +1,27 @@
 import { useEffect, useState } from "react";
+import {
+  formatElapsed,
+  interviewElapsedSeconds,
+} from "../utils/interviewSession";
 
-const Timer = () => {
-  const [seconds, setSeconds] = useState(120);
+// Live total interview clock. Derived from the persisted
+// session (checkpointed elapsedSeconds + timerAnchorAt), so it
+// keeps counting while the user is on another page and resumes
+// at the right value on return — no local reset.
+const Timer = ({ session }) => {
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setSeconds((prev) => {
-        if (prev === 0) return 0;
-
-        return prev - 1;
-      });
-    }, 1000);
-
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const secs = String(seconds % 60).padStart(2, "0");
-
   return (
-    <div className="rounded-xl bg-red-500/10 px-5 py-3 font-mono text-lg font-bold text-red-400">
-      ⏱ {mins}:{secs}
+    <div
+      className="rounded-xl bg-red-500/10 px-5 py-3 font-mono text-lg font-bold tabular-nums text-red-400"
+      title="Total interview time (keeps running on other pages)"
+    >
+      ⏱ {formatElapsed(interviewElapsedSeconds(session, now))}
     </div>
   );
 };

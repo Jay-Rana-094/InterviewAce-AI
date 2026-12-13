@@ -10,6 +10,8 @@
 //   studyPlan      { status, days: [{ day, date, topic, completed }] } | null
 //   hasResume      boolean — a Resume document exists
 //   missingKeywords string[] from the stored resume analysis
+//   activeInterview { id, company, role, currentQuestionIndex,
+//                     totalQuestions, isStale } | null
 //
 // Output: [{ id, type, title, message, actionLabel, actionPath,
 // priority }] sorted by priority (1 = most urgent).
@@ -21,8 +23,41 @@ export const computeReminders = ({
   studyPlan = null,
   hasResume = false,
   missingKeywords = [],
+  activeInterview = null,
 }) => {
   const reminders = [];
+
+  // (0) An unfinished interview is the most time-sensitive
+  // thing on the dashboard. Stale sessions (>24h) route to
+  // setup, where the user explicitly resumes or discards them
+  // instead of being silently dropped back into ancient state.
+  if (activeInterview?.id) {
+    const question = Math.min(
+      (Number(activeInterview.currentQuestionIndex) || 0) + 1,
+      activeInterview.totalQuestions || 1
+    );
+    const label = [activeInterview.company, activeInterview.role]
+      .filter(Boolean)
+      .join(" · ");
+
+    reminders.push({
+      id: `interview-resume-${activeInterview.id}`,
+      type: "interview-resume",
+      title: activeInterview.isStale
+        ? "Unfinished interview waiting"
+        : "Resume your interview",
+      message: activeInterview.isStale
+        ? `${label ? `${label} — ` : ""}paused at question ${question} of ${activeInterview.totalQuestions || "?"}. Resume it or discard it from interview setup.`
+        : `${label ? `${label} — ` : ""}you're on question ${question} of ${activeInterview.totalQuestions || "?"}. Your answers are saved.`,
+      actionLabel: activeInterview.isStale
+        ? "Review interview"
+        : "Resume interview",
+      actionPath: activeInterview.isStale
+        ? "/interviews"
+        : `/interview/${activeInterview.id}`,
+      priority: 0,
+    });
+  }
 
   // (b) Study plan days due today or overdue. Day dates are
   // YYYY-MM-DD strings, so lexical comparison is chronological.

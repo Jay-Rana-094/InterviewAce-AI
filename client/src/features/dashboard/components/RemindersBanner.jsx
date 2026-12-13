@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Code2,
   FileUp,
+  PlayCircle,
   Target,
   X,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { getReminders } from "@/services/remindersService";
 // forever. At most two banners show, highest priority first.
 
 const TYPE_ICONS = {
+  "interview-resume": PlayCircle,
   "study-plan": CalendarClock,
   practice: Code2,
   resume: FileUp,

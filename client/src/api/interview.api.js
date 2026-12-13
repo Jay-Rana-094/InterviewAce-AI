@@ -13,13 +13,15 @@ export const getInterview = async (id) => {
 export const saveAnswer = async (
   interviewId,
   questionIndex,
-  answer
+  answer,
+  progress = {}
 ) => {
   const response = await api.patch(
     `/interview/${interviewId}/answer`,
     {
       questionIndex,
       answer,
+      ...progress,
     }
   );
 
@@ -31,5 +33,28 @@ export const evaluateInterview = async (id) => {
     `/interview/${id}/evaluate`
   );
 
+  return response.data;
+};
+export const getActiveInterview = async (userId) => {
+  const response = await api.get(`/interview/active/${userId}`);
+  return response.data;
+};
+
+export const updateInterviewProgress = async (
+  interviewId,
+  data
+) => {
+  const response = await api.patch(
+    `/interview/${interviewId}/progress`,
+    data
+  );
+  return response.data;
+};
+
+export const abandonInterview = async (interviewId, userId) => {
+  const response = await api.post(
+    `/interview/${interviewId}/abandon`,
+    { userId }
+  );
   return response.data;
 };

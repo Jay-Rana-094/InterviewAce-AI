@@ -43,7 +43,7 @@ export const getProfile = async (req, res) => {
     const { userId } = req.params;
 
     const user = await User.findById(userId).select(
-      "name email targetCompany preferredLanguage weeklyGoal createdAt username profilePublic"
+      "name email avatar targetCompany preferredLanguage weeklyGoal createdAt username profilePublic"
     );
 
     res.json(user);
@@ -78,7 +78,7 @@ export const updateProfile = async (req, res) => {
         new: true,
       }
     ).select(
-      "name email targetCompany preferredLanguage weeklyGoal createdAt username profilePublic"
+      "name email avatar targetCompany preferredLanguage weeklyGoal createdAt username profilePublic"
     );
 
     res.json(user);
@@ -190,7 +190,8 @@ export const setProfileVisibility = async (req, res) => {
 };
 
 // GET /api/profile/public/:username
-// Public-safe profile only: display name, username, level/points,
+// Public-safe profile only: display name, username, avatar,
+// level/points,
 // resume headline stats, and practice summary. Never email,
 // phone, resume file, or JD data. Not-found and not-public return
 // the identical 404 so private usernames can't be probed.
@@ -199,7 +200,7 @@ export const getPublicProfile = async (req, res) => {
     const username = String(req.params.username || "").toLowerCase();
 
     const user = await User.findOne({ username, profilePublic: true })
-      .select("name username")
+      .select("name username avatar")
       .lean();
 
     if (!user) {
@@ -237,6 +238,15 @@ export const getPublicProfile = async (req, res) => {
       profile: {
         name: user.name,
         username: user.username,
+        // Avatar is already a public Cloudinary/Google URL when
+        // set (upload + Google auth store it that way). Only
+        // expose http(s) values; anything else becomes null and
+        // the client renders initials instead.
+        avatar:
+          typeof user.avatar === "string" &&
+          /^https?:\/\//i.test(user.avatar.trim())
+            ? user.avatar.trim()
+            : null,
         level: level.level,
         points: level.points,
         atsScore:

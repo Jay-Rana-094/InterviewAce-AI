@@ -13,12 +13,15 @@ import { useAuth } from "@/context/AuthContext";
 import { generateResumePrep } from "@/services/resumeInterviewService";
 import { createInterview } from "@/api/interview.api";
 import AILoader from "@/features/interview/components/AILoader";
+import { useInterviewSession } from "@/features/interview/context/InterviewSessionContext.js";
 
 const CATEGORIES = ["Project", "Technical", "HR"];
 
 const ResumeInterviewPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { activeSession, setActiveSession } =
+    useInterviewSession() || {};
   const [prep, setPrep] = useState(null);
   const [resumeName, setResumeName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -46,6 +49,15 @@ const ResumeInterviewPage = () => {
     const userId = user?._id || user?.id;
     if (!userId || !prep?.questions?.length || starting) return;
 
+    if (
+      activeSession &&
+      !window.confirm(
+        "You have an unfinished interview. Starting this one will abandon it. Continue?"
+      )
+    ) {
+      return;
+    }
+
     setStarting(true);
 
     try {
@@ -59,6 +71,9 @@ const ResumeInterviewPage = () => {
         questions: prep.questions.map((item) => item.question),
       });
 
+      if (response.interview) {
+        setActiveSession?.(response.interview);
+      }
       toast.success("Interview created!");
       navigate(`/interview/${response.interviewId}`);
     } catch (err) {

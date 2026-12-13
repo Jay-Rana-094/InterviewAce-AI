@@ -30,6 +30,17 @@ const PublicProfilePage = () => {
   const { username } = useParams();
   const [profile, setProfile] = useState(null);
   const [state, setState] = useState("loading"); // loading | ready | missing | error
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
+  const avatarFailed =
+    Boolean(profile?.avatar) && failedAvatarUrl === profile.avatar;
+
+  const initials = (profile?.name || "?")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "?";
 
   useEffect(() => {
     let cancelled = false;
@@ -92,9 +103,21 @@ const PublicProfilePage = () => {
             {/* Hero */}
             <div className="glass-card overflow-hidden">
               <div className="bg-linear-to-r from-blue-600 via-indigo-600 to-purple-700 px-8 py-10 text-center">
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/15 font-display text-3xl font-bold">
-                  {profile.name?.charAt(0)?.toUpperCase() || "?"}
-                </div>
+                {profile.avatar && !avatarFailed ? (
+                  <img
+                    src={profile.avatar}
+                    alt={`${profile.name}'s profile picture`}
+                    onError={() => setFailedAvatarUrl(profile.avatar)}
+                    className="mx-auto h-24 w-24 rounded-full border-4 border-white/25 object-cover shadow-xl"
+                  />
+                ) : (
+                  <div
+                    aria-label={`${profile.name}'s initials`}
+                    className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-white/25 bg-linear-to-br from-cyan-400/70 to-violet-600/80 font-display text-3xl font-bold shadow-xl"
+                  >
+                    {initials}
+                  </div>
+                )}
                 <h1 className="mt-4 font-display text-3xl font-bold">
                   {profile.name}
                 </h1>

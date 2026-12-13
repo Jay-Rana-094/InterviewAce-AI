@@ -17,6 +17,15 @@ const answerSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+
+  // Accumulated time spent on this question. Time spent on
+  // other app pages counts toward the total interview clock,
+  // but not toward the individual question.
+  elapsedSeconds: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
 });
 
 const interviewSchema = new mongoose.Schema(
@@ -58,9 +67,44 @@ const interviewSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "completed"],
-      default: "pending",
+      // "pending" is the legacy in-progress value; new sessions
+      // use "in-progress". Both are treated as resumable.
+      enum: ["pending", "in-progress", "completed", "abandoned"],
+      default: "in-progress",
     },
+
+    currentQuestionIndex: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    startedAt: {
+      type: Date,
+      default: Date.now,
+    },
+
+    lastActivityAt: {
+      type: Date,
+      default: Date.now,
+    },
+
+    // Total interview clock, checkpointed by progress saves.
+    // elapsedSeconds is accumulated up to timerAnchorAt; while
+    // active, clients add (now - timerAnchorAt), so navigating
+    // to another page does not pause the interview.
+    elapsedSeconds: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    timerAnchorAt: {
+      type: Date,
+      default: Date.now,
+    },
+
+    abandonedAt: Date,
 
     totalScore: {
       type: Number,

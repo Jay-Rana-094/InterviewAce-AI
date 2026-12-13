@@ -1,14 +1,14 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Check, Copy, Globe, Link2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Globe, Link2 } from "lucide-react";
 import {
   claimUsername,
   setProfileVisibility,
 } from "@/services/profileService";
 
 // Shareable public profile controls: claim a username, toggle
-// visibility (opt-in, off by default), copy the /u/:username
-// link. Only public-safe stats are shown on that page.
+// visibility (opt-in, off by default), copy or directly view
+// the /u/:username link. Only public-safe stats are shown.
 const ShareProfileCard = ({ user, onUpdated }) => {
   const userId = user?._id || user?.id;
   const [input, setInput] = useState(user?.username || "");
@@ -174,6 +174,15 @@ const ShareProfileCard = ({ user, onUpdated }) => {
               {shareUrl}
             </span>
           </div>
+          <a
+            href={shareUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700"
+          >
+            <ExternalLink size={16} />
+            View public profile
+          </a>
           <button
             type="button"
             onClick={handleCopy}
@@ -183,6 +192,14 @@ const ShareProfileCard = ({ user, onUpdated }) => {
             {copied ? "Copied" : "Copy link"}
           </button>
         </div>
+      )}
+
+      {username && !profilePublic && (
+        <p className="mt-3 text-xs text-amber-300/90">
+          Your profile is private right now — opening it shows
+          the same “not found” page visitors see until you turn
+          Public profile ON.
+        </p>
       )}
     </section>
   );

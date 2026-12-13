@@ -24,6 +24,8 @@ import ReportsPage from "@/features/reports/pages/ReportsPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 import SettingsPage from "@/pages/Settings/SettingsPage";
 import CommandPalette from "@/components/CommandPalette";
+import { InterviewSessionProvider } from "@/features/interview/context/InterviewSessionProvider";
+import FloatingInterviewTimer from "@/features/interview/components/FloatingInterviewTimer";
 
 // Sidebar order — navigating to a later page slides in from the right,
 // navigating back to an earlier page slides in from the left.
@@ -112,8 +114,9 @@ function App() {
   }
 
   return (
-    <>
+    <InterviewSessionProvider>
       <NavigationProgress />
+      {user && <FloatingInterviewTimer />}
       {user && <CommandPalette />}
       <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
@@ -270,7 +273,7 @@ function App() {
         />
       </Routes>
     </AnimatePresence>
-    </>
+    </InterviewSessionProvider>
   );
 }
 

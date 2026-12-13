@@ -3,7 +3,16 @@ import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import { useAuth } from "@/context/AuthContext";
-import { createInterview } from "@/api/interview.api";
+import {
+  abandonInterview,
+  createInterview,
+} from "@/api/interview.api";
+import { useInterviewSession } from "../context/InterviewSessionContext.js";
+import {
+  formatElapsed,
+  interviewElapsedSeconds,
+} from "../utils/interviewSession";
+import { PlayCircle, RotateCcw, Trash2 } from "lucide-react";
 
 import companies from "../data/companies";
 import roles from "../data/roles";
@@ -16,6 +25,13 @@ const InterviewSetup = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const {
+    activeSession,
+    isStale,
+    setActiveSession,
+    clearActiveSession,
+    refreshActiveSession,
+  } = useInterviewSession() || {};
 
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [role, setRole] = useState("");
@@ -31,6 +47,35 @@ const InterviewSetup = () => {
   const [questionCount, setQuestionCount] = useState(10);
 
   const [loading, setLoading] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+
+  const handleDiscardActive = async () => {
+    if (!activeSession) return;
+    if (
+      !window.confirm(
+        "Discard the unfinished interview? It will no longer resume."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDiscarding(true);
+      await abandonInterview(
+        activeSession.id,
+        user?._id || user?.id
+      );
+      clearActiveSession?.(activeSession.id);
+      toast.success("Unfinished interview discarded.");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          "Could not discard the interview."
+      );
+    } finally {
+      setDiscarding(false);
+    }
+  };
 
   const handleContinue = async () => {
     if (!selectedCompany) {
@@ -45,6 +90,15 @@ const InterviewSetup = () => {
 
     if (!type) {
       toast.error("Please select an interview type.");
+      return;
+    }
+
+    if (
+      activeSession &&
+      !window.confirm(
+        "You have an unfinished interview. Starting a new one will abandon it. Continue?"
+      )
+    ) {
       return;
     }
 
@@ -70,6 +124,12 @@ const InterviewSetup = () => {
         type,
         questionCount,
       });
+
+      if (response.interview) {
+        setActiveSession?.(response.interview);
+      } else {
+        refreshActiveSession?.();
+      }
 
       toast.success("Interview Created!");
 
@@ -98,6 +158,56 @@ if (loading) {
         <p className="mt-2 text-slate-400">
           Configure your interview before starting.
         </p>
+
+        {activeSession && (
+          <div className="glass-card mt-8 flex flex-wrap items-center gap-4 border-cyan-500/25 px-6 py-5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500/10">
+              <RotateCcw size={22} className="text-cyan-300" />
+            </div>
+            <div className="min-w-64 flex-1">
+              <h2 className="font-display text-lg font-bold text-white">
+                {isStale
+                  ? "Unfinished interview waiting"
+                  : "Interview in progress"}
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-slate-400">
+                {activeSession.company} · {activeSession.role} —
+                question {(activeSession.currentQuestionIndex || 0) + 1}{" "}
+                of {activeSession.totalQuestions || "?"} ·{" "}
+                {formatElapsed(
+                  isStale
+                    ? activeSession.elapsedSeconds || 0
+                    : interviewElapsedSeconds(activeSession)
+                )}{" "}
+                elapsed.{" "}
+                {isStale
+                  ? "It has been paused over 24 hours; resume it or discard it."
+                  : "Your answers are saved exactly where you left them."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/interview/${activeSession.id}`, {
+                  state: { resumeConfirmed: true },
+                })
+              }
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700"
+            >
+              <PlayCircle size={18} />
+              Resume interview
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardActive}
+              disabled={discarding}
+              className="flex items-center gap-2 rounded-xl border border-red-500/40 px-5 py-3 font-semibold text-red-300 transition hover:bg-red-500/10 disabled:opacity-50"
+            >
+              <Trash2 size={17} />
+              {discarding ? "Discarding..." : "Discard"}
+            </button>
+          </div>
+        )}
 
         {/* Companies */}
 
