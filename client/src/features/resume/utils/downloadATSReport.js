@@ -44,6 +44,73 @@ const scoreColor = (score) => {
   return DANGER;
 };
 
+/* ------------------------------------------------------- */
+/*        Own-NLP report helpers (Phase B/C/D fields)       */
+/* ------------------------------------------------------- */
+
+/*
+ * The additive own-NLP fields (engine, predictedCategory,
+ * percentile, projectsScore, scoreBreakdown, bulletAnalysis,
+ * roleFit, topSkills, timeline, spellingIssues, jdMatch) exist
+ * only on local-engine analyses. Every section below renders
+ * only when its field is present and non-empty, so AI-fallback
+ * and pre-NLP stored analyses produce exactly the old report.
+ */
+
+/* "INFORMATION-TECHNOLOGY" -> "Information Technology"
+   (same wording as the dashboard chip). */
+const titleCaseCategory = (label) =>
+  String(label)
+    .toLowerCase()
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+
+/*
+ * jsPDF standard fonts use WinAnsi encoding: smart quotes,
+ * arrows and similar glyphs from resume text would render as
+ * garbage, so fold them to ASCII equivalents in new sections.
+ */
+const sanitizeText = (value) =>
+  String(value ?? "")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—]/g, "-")
+    .replace(/…/g, "...")
+    .replace(/→/g, "->")
+    .replace(/ /g, " ");
+
+const truncateText = (value, maxLength) => {
+  const text = sanitizeText(value).trim();
+  return text.length > maxLength
+    ? `${text.slice(0, maxLength - 3).trimEnd()}...`
+    : text;
+};
+
+const DEPTH_LABELS = { 1: "Listed", 2: "Used", 3: "Proven" };
+
+const MONTH_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/* Timeline entries carry "YYYY-MM" (or "present") endpoints. */
+const formatTimelineMonth = (value) => {
+  if (value === "present") return "Present";
+  const [year, month] = String(value).split("-");
+  const name = MONTH_NAMES[parseInt(month, 10) - 1];
+  return name ? `${name} ${year}` : String(value);
+};
+
+const formatDuration = (months) => {
+  if (!Number.isFinite(months) || months <= 0) return "0 months";
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  if (years === 0) return `${months} month${months === 1 ? "" : "s"}`;
+  return rest === 0 ? `${years} yr` : `${years} yr ${rest} mo`;
+};
+
 const drawProgressBar = (
   doc,
   y,
@@ -178,9 +245,54 @@ const downloadATSReport = (
 
   /* ---------------- Candidate Info ---------------- */
 
-  doc.setTextColor(30);
+  /*
+   * Own-NLP meta lines (engine, predicted category, percentile).
+   * Present only on local-engine analyses; when absent the layout
+   * below is byte-for-byte the original report (offset 0).
+   */
+  const metaLines = [];
+
+  if (analysis.engine === "interviewace-nlp") {
+    metaLines.push("Analyzed by InterviewAce NLP");
+  } else if (analysis.engine === "ai-fallback") {
+    metaLines.push("AI analysis");
+  }
+
+  if (analysis.predictedCategory?.label) {
+    metaLines.push(
+      `Predicted category: ${titleCaseCategory(
+        analysis.predictedCategory.label
+      )}`
+    );
+  }
+
+  const percentile = analysis.percentile;
+
+  if (
+    percentile &&
+    Number.isFinite(percentile.value) &&
+    Number.isFinite(percentile.sampleSize)
+  ) {
+    const basisLabel =
+      percentile.basis === "live"
+        ? `based on ${percentile.sampleSize} resumes analyzed here`
+        : `benchmark: ${percentile.sampleSize} public IT resumes`;
+
+    metaLines.push(
+      `Higher than ${percentile.value}% of analyzed resumes (${basisLabel})`
+    );
+  }
 
   doc.setFontSize(11);
+
+  const metaWrapped = metaLines.flatMap((line) =>
+    doc.splitTextToSize(line, 108)
+  );
+
+  const metaOffset =
+    metaWrapped.length > 0 ? metaWrapped.length * 6 + 2 : 0;
+
+  doc.setTextColor(30);
 
   doc.text(
     `Candidate : ${userName}`,
@@ -194,13 +306,21 @@ const downloadATSReport = (
     63
   );
 
+  if (metaWrapped.length > 0) {
+    doc.setFontSize(10);
+
+    doc.setTextColor(80);
+
+    doc.text(metaWrapped, PAGE_MARGIN, 71);
+  }
+
   /* ---------------- Score Card ---------------- */
 
   doc.setFillColor(240, 246, 255);
 
   doc.roundedRect(
     132,
-    48,
+    48 + metaOffset,
     58,
     40,
     6,
@@ -229,7 +349,7 @@ const downloadATSReport = (
   doc.text(
     `${analysis.atsScore}%`,
     145,
-    66
+    66 + metaOffset
   );
 
   doc.setFontSize(11);
@@ -237,7 +357,7 @@ const downloadATSReport = (
   doc.text(
     "ATS SCORE",
     146,
-    77
+    77 + metaOffset
   );
 
   /* ---------------- Stats ---------------- */
@@ -251,7 +371,7 @@ const downloadATSReport = (
       analysis.atsScore
     )}`,
     PAGE_MARGIN,
-    82
+    82 + metaOffset
   );
 
   doc.text(
@@ -259,7 +379,7 @@ const downloadATSReport = (
       analysis.atsScore
     )}`,
     PAGE_MARGIN,
-    90
+    90 + metaOffset
   );
 
   doc.text(
@@ -267,12 +387,12 @@ const downloadATSReport = (
       analysis.atsScore
     )}`,
     PAGE_MARGIN,
-    98
+    98 + metaOffset
   );
 
   /* ---------------- Progress Bars ---------------- */
 
-  let y = 110;
+  let y = 110 + metaOffset;
 
   y = drawSectionTitle(
     doc,
@@ -314,6 +434,16 @@ const downloadATSReport = (
     "Experience",
     analysis.experienceScore
   );
+
+  /* Projects is an own-NLP component; absent on AI fallback. */
+  if (Number.isFinite(analysis.projectsScore)) {
+    y = drawProgressBar(
+      doc,
+      y,
+      "Projects",
+      analysis.projectsScore
+    );
+  }
 
   // PART 2 starts from here...
 
@@ -410,6 +540,102 @@ const downloadATSReport = (
   };
 
   /* ------------------------------------------------------- */
+  /*           Own-NLP section helpers (Phase B/C/D)          */
+  /* ------------------------------------------------------- */
+
+  /* Wrapped paragraph at the current y; advances y past it. */
+  const drawWrapped = (
+    text,
+    {
+      size = 10.5,
+      style = "normal",
+      color = [40, 40, 40],
+      indent = 0,
+      lineHeight = 5.5,
+      gapAfter = 3,
+    } = {}
+  ) => {
+    doc.setFontSize(size);
+    doc.setFont("helvetica", style);
+    doc.setTextColor(...color);
+
+    const lines = doc.splitTextToSize(
+      sanitizeText(text),
+      CONTENT_WIDTH - indent
+    );
+
+    checkPage(lines.length * lineHeight + gapAfter);
+
+    doc.text(lines, PAGE_MARGIN + indent, y);
+
+    y += lines.length * lineHeight + gapAfter;
+  };
+
+  const drawSubhead = (text) => {
+    checkPage(12);
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(30);
+
+    doc.text(sanitizeText(text), PAGE_MARGIN, y);
+
+    y += 7;
+  };
+
+  /* Flowing chip row with page-break handling. */
+  const drawChipRow = (items, bgColor, textColor) => {
+    let rowX = PAGE_MARGIN;
+
+    checkPage(14);
+
+    items.forEach((item) => {
+      const label = sanitizeText(item);
+
+      /* Measure at the chip font so widths are honest. */
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+
+      const chipWidth = doc.getTextWidth(label) + 12;
+
+      if (rowX + chipWidth > 192) {
+        rowX = PAGE_MARGIN;
+        y += 11;
+        checkPage(14);
+      }
+
+      drawChip(label, rowX, y, bgColor, textColor);
+
+      rowX += chipWidth + 5;
+    });
+
+    y += 16;
+  };
+
+  /* Score bar without a label (label drawn by the caller). */
+  const drawBarOnly = (score) => {
+    const barWidth = 120;
+    const clamped = Math.min(100, Math.max(0, score));
+
+    doc.setFillColor(225, 230, 240);
+    doc.roundedRect(PAGE_MARGIN, y, barWidth, 6, 3, 3, "F");
+
+    const color = scoreColor(clamped);
+    doc.setFillColor(color[0], color[1], color[2]);
+    doc.roundedRect(
+      PAGE_MARGIN,
+      y,
+      (barWidth * clamped) / 100,
+      6,
+      3,
+      3,
+      "F"
+    );
+
+    y += 12;
+  };
+
+  /* ------------------------------------------------------- */
   /*                 Matched Keywords                        */
   /* ------------------------------------------------------- */
 
@@ -488,6 +714,462 @@ const downloadATSReport = (
   });
 
   y += 18;
+
+  /* ------------------------------------------------------- */
+  /*              Job Description Match (Phase A/D)           */
+  /* ------------------------------------------------------- */
+
+  /*
+   * In-session analyses carry jdMatch { score, matchedKeywords,
+   * missingKeywords }; a stored resume carries jdMatchScore /
+   * jdMatchedKeywords / jdMissingKeywords. Accept either shape.
+   */
+  const jdScore =
+    analysis.jdMatch?.score ?? analysis.jdMatchScore;
+  const jdMatched =
+    analysis.jdMatch?.matchedKeywords ??
+    analysis.jdMatchedKeywords ??
+    [];
+  const jdMissing =
+    analysis.jdMatch?.missingKeywords ??
+    analysis.jdMissingKeywords ??
+    [];
+
+  if (Number.isFinite(jdScore)) {
+    checkPage(60);
+
+    y = drawSectionTitle(
+      doc,
+      "Job Description Match",
+      y
+    );
+
+    checkPage(18);
+    y = drawProgressBar(doc, y, "JD Match", jdScore);
+
+    if (Array.isArray(jdMatched) && jdMatched.length > 0) {
+      drawSubhead("Matched JD Keywords");
+      drawChipRow(
+        jdMatched,
+        [220, 252, 231],
+        [22, 163, 74]
+      );
+    }
+
+    if (Array.isArray(jdMissing) && jdMissing.length > 0) {
+      drawSubhead("Missing JD Keywords");
+      drawChipRow(
+        jdMissing,
+        [254, 226, 226],
+        [220, 38, 38]
+      );
+    }
+
+    y += 2;
+  }
+
+  /* ------------------------------------------------------- */
+  /*                 Why This Score (Phase B)                 */
+  /* ------------------------------------------------------- */
+
+  if (
+    Array.isArray(analysis.scoreBreakdown) &&
+    analysis.scoreBreakdown.length > 0
+  ) {
+    checkPage(60);
+
+    y = drawSectionTitle(doc, "Why This Score", y);
+
+    drawWrapped(
+      `Every point explained - contributions sum to your ATS score of ${analysis.atsScore}. Each factor cites what the engine actually found in your resume.`,
+      { color: [100, 100, 100], gapAfter: 6 }
+    );
+
+    analysis.scoreBreakdown.forEach((entry) => {
+      if (!entry || !Number.isFinite(entry.score)) return;
+
+      const contribution = Number.isFinite(entry.contribution)
+        ? entry.contribution
+        : entry.score * (entry.weight || 0);
+      const weightPct = Number.isFinite(entry.weight)
+        ? Math.round(entry.weight * 100)
+        : null;
+
+      checkPage(30);
+
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30);
+
+      doc.text(
+        sanitizeText(
+          weightPct !== null
+            ? `${entry.component} (${weightPct}% of ATS)`
+            : entry.component
+        ),
+        PAGE_MARGIN,
+        y
+      );
+
+      doc.setTextColor(...PRIMARY);
+      doc.text(
+        `${entry.score}  (+${contribution.toFixed(1)} pts)`,
+        192,
+        y,
+        { align: "right" }
+      );
+
+      y += 4;
+      drawBarOnly(entry.score);
+
+      (Array.isArray(entry.factors) ? entry.factors : []).forEach(
+        (factor) => {
+          if (!factor?.label) return;
+
+          const marker =
+            factor.kind === "positive"
+              ? "+"
+              : factor.kind === "negative"
+                ? "!"
+                : "-";
+          const markerColor =
+            factor.kind === "positive"
+              ? [22, 163, 74]
+              : factor.kind === "negative"
+                ? [217, 119, 6]
+                : [120, 120, 120];
+
+          doc.setFontSize(10.5);
+          doc.setFont("helvetica", "bold");
+          const labelLines = doc.splitTextToSize(
+            sanitizeText(factor.label),
+            CONTENT_WIDTH - 8
+          );
+
+          checkPage(labelLines.length * 5.5 + 12);
+
+          doc.setTextColor(...markerColor);
+          doc.text(marker, PAGE_MARGIN + 2, y);
+
+          doc.setTextColor(40);
+          doc.text(labelLines, PAGE_MARGIN + 8, y);
+          y += labelLines.length * 5.5;
+
+          if (factor.detail) {
+            drawWrapped(factor.detail, {
+              size: 10,
+              color: [100, 100, 100],
+              indent: 8,
+              gapAfter: 4,
+            });
+          } else {
+            y += 2;
+          }
+        }
+      );
+
+      y += 4;
+    });
+  }
+
+  /* ------------------------------------------------------- */
+  /*                   Role Fit (Phase C)                     */
+  /* ------------------------------------------------------- */
+
+  if (
+    Array.isArray(analysis.roleFit) &&
+    analysis.roleFit.length > 0
+  ) {
+    checkPage(60);
+
+    y = drawSectionTitle(doc, "Role Fit", y);
+
+    const bestRole =
+      analysis.roleFit.find(
+        (entry) => entry?.role === analysis.bestFitRole
+      ) || analysis.roleFit[0];
+
+    if (bestRole?.role) {
+      drawWrapped(
+        `Best fit: ${bestRole.role} - scored against weighted skill profiles for six roles, with evidence depth counted.`,
+        { color: [100, 100, 100], gapAfter: 6 }
+      );
+    }
+
+    analysis.roleFit.forEach((entry) => {
+      if (!entry?.role || !Number.isFinite(entry.score)) return;
+
+      checkPage(18);
+
+      y = drawProgressBar(
+        doc,
+        y,
+        entry.role === bestRole?.role
+          ? `${entry.role} (Best fit)`
+          : entry.role,
+        entry.score
+      );
+    });
+
+    if (bestRole) {
+      if (
+        Array.isArray(bestRole.matched) &&
+        bestRole.matched.length > 0
+      ) {
+        drawSubhead(`Matched for ${bestRole.role}`);
+        drawChipRow(
+          bestRole.matched,
+          [220, 252, 231],
+          [22, 163, 74]
+        );
+      }
+
+      if (
+        Array.isArray(bestRole.missing) &&
+        bestRole.missing.length > 0
+      ) {
+        drawSubhead(`Biggest gaps for ${bestRole.role}`);
+        drawChipRow(
+          bestRole.missing,
+          [254, 226, 226],
+          [220, 38, 38]
+        );
+      }
+    }
+
+    y += 2;
+  }
+
+  /* ------------------------------------------------------- */
+  /*                 Bullet Feedback (Phase B)                */
+  /* ------------------------------------------------------- */
+
+  const bulletAnalysis = analysis.bulletAnalysis;
+
+  if (
+    bulletAnalysis &&
+    Number.isFinite(bulletAnalysis.totalBullets)
+  ) {
+    checkPage(60);
+
+    y = drawSectionTitle(doc, "Bullet Feedback", y);
+
+    const bulletIntro =
+      bulletAnalysis.totalBullets > 0
+        ? `${bulletAnalysis.totalBullets} bullet${
+            bulletAnalysis.totalBullets === 1 ? "" : "s"
+          } scored on verb + tech + number.${
+            Number.isFinite(bulletAnalysis.averageScore)
+              ? ` Average bullet score: ${bulletAnalysis.averageScore}.`
+              : ""
+          }`
+        : "No bullets to score yet.";
+
+    drawWrapped(bulletIntro, {
+      color: [100, 100, 100],
+      gapAfter: 6,
+    });
+
+    const weakest = Array.isArray(bulletAnalysis.weakest)
+      ? bulletAnalysis.weakest.slice(0, 5)
+      : [];
+
+    if (weakest.length === 0 && bulletAnalysis.note) {
+      drawWrapped(bulletAnalysis.note, { gapAfter: 6 });
+    }
+
+    if (weakest.length > 0) {
+      drawSubhead("Weakest bullets - fix these first");
+
+      weakest.forEach((bullet) => {
+        if (!bullet?.text) return;
+
+        checkPage(40);
+
+        if (Number.isFinite(bullet.score)) {
+          doc.setFontSize(11);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(...scoreColor(bullet.score));
+          doc.text(`Score ${bullet.score}`, PAGE_MARGIN, y);
+          y += 6;
+        }
+
+        drawWrapped(`"${truncateText(bullet.text, 220)}"`, {
+          style: "italic",
+          gapAfter: 4,
+        });
+
+        (Array.isArray(bullet.issues) ? bullet.issues : []).forEach(
+          (issue) => {
+            drawWrapped(`- ${issue}`, {
+              size: 10,
+              color: [100, 100, 100],
+              indent: 6,
+              gapAfter: 2,
+            });
+          }
+        );
+
+        if (bullet.fix) {
+          drawWrapped(`Fix: ${bullet.fix}`, {
+            size: 10,
+            style: "bold",
+            color: PRIMARY,
+            indent: 6,
+            gapAfter: 8,
+          });
+        } else {
+          y += 4;
+        }
+      });
+    }
+  }
+
+  /* ------------------------------------------------------- */
+  /*                   Top Skills (Phase A/B)                 */
+  /* ------------------------------------------------------- */
+
+  if (
+    Array.isArray(analysis.topSkills) &&
+    analysis.topSkills.length > 0
+  ) {
+    checkPage(50);
+
+    y = drawSectionTitle(doc, "Top Skills", y);
+
+    drawWrapped(
+      "Ranked by evidence depth - proven in bullets beats named in a list.",
+      { color: [100, 100, 100], gapAfter: 6 }
+    );
+
+    drawChipRow(
+      analysis.topSkills
+        .filter((entry) => entry?.skill)
+        .map(
+          (entry) =>
+            `${entry.skill} (${
+              DEPTH_LABELS[entry.depth] || "Listed"
+            }${
+              Number.isFinite(entry.mentions)
+                ? ` x${entry.mentions}`
+                : ""
+            })`
+        ),
+      [237, 233, 254],
+      [109, 40, 217]
+    );
+
+    y += 2;
+  }
+
+  /* ------------------------------------------------------- */
+  /*                 Career Timeline (Phase A/B)              */
+  /* ------------------------------------------------------- */
+
+  const timeline = analysis.timeline;
+
+  if (
+    timeline &&
+    Array.isArray(timeline.entries) &&
+    timeline.entries.length > 0
+  ) {
+    checkPage(55);
+
+    y = drawSectionTitle(doc, "Career Timeline", y);
+
+    drawWrapped(
+      `Verified experience: ${formatDuration(
+        timeline.totalExperienceMonths
+      )} (${timeline.totalExperienceMonths || 0} months). Only month-precision ranges count as verified.`,
+      { color: [100, 100, 100], gapAfter: 6 }
+    );
+
+    timeline.entries.forEach((entry) => {
+      if (!entry) return;
+
+      checkPage(12);
+
+      doc.setFontSize(10.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(40);
+
+      doc.text(
+        `${formatTimelineMonth(entry.start)} - ${formatTimelineMonth(
+          entry.end
+        )}`,
+        PAGE_MARGIN + 3,
+        y
+      );
+
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(100);
+
+      doc.text(
+        `${formatDuration(entry.months)} - ${
+          entry.verified ? "Verified" : "Year only"
+        }`,
+        192,
+        y,
+        { align: "right" }
+      );
+
+      y += 8;
+    });
+
+    if (Array.isArray(timeline.gaps) && timeline.gaps.length > 0) {
+      y += 2;
+
+      drawWrapped(
+        `${timeline.gaps
+          .map(
+            (gap) =>
+              `${formatDuration(gap.months)} gap between ${formatTimelineMonth(
+                gap.afterEnd
+              )} and ${formatTimelineMonth(gap.beforeStart)}`
+          )
+          .join("; ")} - be ready to explain it in interviews.`,
+        { size: 10, color: [217, 119, 6], gapAfter: 4 }
+      );
+    }
+
+    y += 4;
+  }
+
+  /* ------------------------------------------------------- */
+  /*                   Spelling (Phase A/B)                   */
+  /* ------------------------------------------------------- */
+
+  if (Array.isArray(analysis.spellingIssues)) {
+    checkPage(45);
+
+    y = drawSectionTitle(doc, "Spelling Check", y);
+
+    if (analysis.spellingIssues.length === 0) {
+      drawWrapped("No spelling issues found.", { gapAfter: 6 });
+    } else {
+      drawWrapped(
+        "Typos cost credibility with recruiters and ATS parsers.",
+        { color: [100, 100, 100], gapAfter: 6 }
+      );
+
+      analysis.spellingIssues.forEach((issue) => {
+        if (!issue?.word) return;
+
+        drawWrapped(
+          `${issue.word} -> ${issue.suggestion || "?"}${
+            issue.count > 1 ? ` (x${issue.count})` : ""
+          } - ${
+            issue.confidence === "high"
+              ? "Likely typo"
+              : "Worth checking"
+          }`,
+          { indent: 3, gapAfter: 3 }
+        );
+      });
+
+      y += 3;
+    }
+  }
 
   /* ------------------------------------------------------- */
   /*                    Strengths                            */
@@ -650,6 +1332,14 @@ const downloadATSReport = (
         "Experience",
         `${analysis.experienceScore}%`,
       ],
+      ...(Number.isFinite(analysis.projectsScore)
+        ? [
+            [
+              "Projects",
+              `${analysis.projectsScore}%`,
+            ],
+          ]
+        : []),
     ],
 
     theme: "grid",
