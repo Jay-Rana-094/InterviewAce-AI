@@ -22,7 +22,7 @@ import {
     Layers,
     Lightbulb,
     ListChecks,
-    Map,
+    Map as MapIcon,
     Minus,
     SearchCheck,
     SpellCheck,
@@ -771,7 +771,7 @@ const SkillGapRoadmapCard = ({ analysis }) => {
         <motion.div {...cardMotion} className={cardClass}>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                    <Map className="text-emerald-400" size={28} />
+                    <MapIcon className="text-emerald-400" size={28} />
                     <div>
                         <h2 className="text-2xl font-bold text-white">
                             Close Your Skill Gaps
@@ -796,7 +796,7 @@ const SkillGapRoadmapCard = ({ analysis }) => {
                     }
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white transition hover:bg-emerald-700"
                 >
-                    <Map size={18} />
+                    <MapIcon size={18} />
                     Build study plan for my gaps
                 </button>
             </div>
