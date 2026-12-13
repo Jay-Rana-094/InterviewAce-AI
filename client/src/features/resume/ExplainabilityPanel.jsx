@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import toast from "react-hot-toast";
+import { generateBulletRewrites } from "@/api/resume.api";
 import {
     Area,
     AreaChart,
@@ -18,13 +20,16 @@ import {
     CheckCircle2,
     ChevronDown,
     Compass,
+    Copy,
     History,
     Layers,
     Lightbulb,
     ListChecks,
     Map as MapIcon,
     Minus,
+    RefreshCw,
     SearchCheck,
+    Sparkles,
     SpellCheck,
     TrendingDown,
     TrendingUp,
@@ -225,11 +230,154 @@ const bulletScoreClass = (score) =>
           ? "border-amber-500/30 bg-amber-500/15 text-amber-400"
           : "border-red-500/30 bg-red-500/15 text-red-400";
 
-const BulletFeedback = ({ bulletAnalysis }) => {
+/*
+ * Rewrite text with [bracketed placeholders] highlighted amber.
+ * Placeholders mark facts only the user knows (a real metric, the
+ * actual tool) — they must be filled in before the bullet goes on
+ * a resume, so they should be impossible to miss or copy blindly.
+ */
+const PlaceholderText = ({ text }) => (
+    <>
+        {String(text)
+            .split(/(\[[^\]]+\])/g)
+            .map((part, index) =>
+                part.startsWith("[") && part.endsWith("]") ? (
+                    <span
+                        key={index}
+                        className="rounded bg-amber-500/20 px-1 font-semibold text-amber-300"
+                        title="Fill this in with your real detail"
+                    >
+                        {part}
+                    </span>
+                ) : (
+                    <span key={index}>{part}</span>
+                )
+            )}
+    </>
+);
+
+const copyRewrite = async (text) => {
+    try {
+        await navigator.clipboard.writeText(text);
+        toast.success(
+            text.includes("[")
+                ? "Copied — remember to fill in the [bracketed] parts."
+                : "Rewrite copied."
+        );
+    } catch {
+        toast.error("Could not copy. Select the text and copy it manually.");
+    }
+};
+
+/* Two rewrite options + why, shown under their weakest bullet. */
+const RewriteOptions = ({ entry }) => (
+    <div className="mt-4 space-y-3 border-t border-slate-700/60 pt-4">
+        {entry.rewrites.map((option, index) => (
+            <div
+                key={index}
+                className="flex items-start justify-between gap-3 rounded-xl border border-violet-500/25 bg-violet-500/10 p-4"
+            >
+                <div>
+                    <p className="micro-label mb-1">
+                        {index === 0
+                            ? "Option 1 · impact-first"
+                            : "Option 2 · tech-first"}
+                    </p>
+                    <p className="text-sm leading-relaxed text-slate-100">
+                        <PlaceholderText text={option} />
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => copyRewrite(option)}
+                    className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 p-2 text-slate-300 transition hover:border-violet-500/50 hover:text-white"
+                    title="Copy this rewrite"
+                >
+                    <Copy size={15} />
+                </button>
+            </div>
+        ))}
+        {entry.why && (
+            <p className="text-sm text-slate-400">
+                <span className="font-semibold text-violet-300">
+                    Why it's stronger:
+                </span>{" "}
+                {entry.why}
+            </p>
+        )}
+    </div>
+);
+
+/*
+ * Bullet feedback + Phase E1 rewrites. Cached rewrites arrive via
+ * initialRewrites (from the stored Resume document in the
+ * upload/JD-match response) and render with no API call; the
+ * button generates or regenerates through
+ * POST /api/resume/bullet-rewrites. Entries match bullets by exact
+ * original text, so stale rewrites from an older analysis simply
+ * do not render under changed bullets.
+ */
+const BulletFeedback = ({
+    bulletAnalysis,
+    userId,
+    initialRewrites = null,
+    initialSource = "",
+}) => {
+    const [rewrites, setRewrites] = useState(initialRewrites);
+    const [source, setSource] = useState(initialSource);
+    const [generating, setGenerating] = useState(false);
+
+    /*
+     * Sync when the parent hands us a different resume's data
+     * (new upload clears to null; JD-match may carry the cache).
+     * Local generation does not change these props, so freshly
+     * generated rewrites are never wiped by this effect.
+     */
+    useEffect(() => {
+        setRewrites(initialRewrites);
+        setSource(initialSource);
+    }, [initialRewrites, initialSource]);
+
     if (!bulletAnalysis) return null;
 
     const { totalBullets, averageScore, weakest = [], note } =
         bulletAnalysis;
+
+    const rewriteFor = (bullet) =>
+        Array.isArray(rewrites)
+            ? rewrites.find(
+                  (entry) => entry?.original === bullet.text
+              )
+            : null;
+
+    const hasRewrites = weakest.some((bullet) => rewriteFor(bullet));
+
+    const handleGenerate = async (force) => {
+        if (!userId || generating) return;
+
+        try {
+            setGenerating(true);
+
+            const data = await generateBulletRewrites(userId, force);
+
+            setRewrites(data.bulletRewrites);
+            setSource(data.source || "");
+
+            toast.success(
+                data.source === "template"
+                    ? "AI unavailable — template scaffolds ready. Fill in the highlighted parts."
+                    : "Rewrites ready."
+            );
+        } catch (err) {
+            console.error(err);
+            toast.error(
+                err.response?.data?.message ||
+                    "Could not generate rewrites. Try again."
+            );
+        } finally {
+            setGenerating(false);
+        }
+    };
 
     return (
         <motion.div {...cardMotion} className={cardClass}>
@@ -269,9 +417,60 @@ const BulletFeedback = ({ bulletAnalysis }) => {
 
             {weakest.length > 0 && (
                 <>
-                    <p className="micro-label mb-4">
-                        Weakest bullets — fix these first
-                    </p>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <p className="micro-label">
+                            Weakest bullets — fix these first
+                        </p>
+
+                        {hasRewrites ? (
+                            <button
+                                type="button"
+                                onClick={() => handleGenerate(true)}
+                                disabled={generating}
+                                className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-violet-500/50 hover:text-white disabled:opacity-60"
+                            >
+                                <RefreshCw
+                                    size={15}
+                                    className={
+                                        generating
+                                            ? "animate-spin"
+                                            : ""
+                                    }
+                                />
+                                {generating
+                                    ? "Regenerating..."
+                                    : "Regenerate rewrites"}
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => handleGenerate(false)}
+                                disabled={generating}
+                                className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:opacity-60"
+                            >
+                                <Sparkles size={15} />
+                                {generating
+                                    ? "Writing rewrites..."
+                                    : "Suggest rewrites"}
+                            </button>
+                        )}
+                    </div>
+
+                    {hasRewrites && (
+                        <p className="mb-4 text-sm text-slate-400">
+                            {source === "template"
+                                ? "Template scaffolds (AI unavailable) — "
+                                : ""}
+                            Fill in every{" "}
+                            <span className="rounded bg-amber-500/20 px-1 font-semibold text-amber-300">
+                                [highlighted placeholder]
+                            </span>{" "}
+                            with your real numbers and tools before
+                            using a rewrite. Nothing here invents
+                            facts for you.
+                        </p>
+                    )}
+
                     <div className="space-y-4">
                         {weakest.map((bullet) => (
                             <div
@@ -311,6 +510,12 @@ const BulletFeedback = ({ bulletAnalysis }) => {
                                     />
                                     {bullet.fix}
                                 </p>
+
+                                {rewriteFor(bullet) && (
+                                    <RewriteOptions
+                                        entry={rewriteFor(bullet)}
+                                    />
+                                )}
                             </div>
                         ))}
                     </div>
@@ -1050,7 +1255,12 @@ export const VersionHistoryCard = ({ historyData }) => {
  * spelling. Renders nothing when the analysis carries none of these
  * fields (AI fallback / older stored analyses).
  */
-const ExplainabilityPanel = ({ analysis }) => {
+const ExplainabilityPanel = ({
+    analysis,
+    userId,
+    bulletRewrites = null,
+    bulletRewritesSource = "",
+}) => {
     if (!analysis) return null;
 
     const hasAny =
@@ -1071,7 +1281,12 @@ const ExplainabilityPanel = ({ analysis }) => {
     return (
         <>
             <WhyThisScore analysis={analysis} />
-            <BulletFeedback bulletAnalysis={analysis.bulletAnalysis} />
+            <BulletFeedback
+                bulletAnalysis={analysis.bulletAnalysis}
+                userId={userId}
+                initialRewrites={bulletRewrites}
+                initialSource={bulletRewritesSource}
+            />
             <TopSkills topSkills={analysis.topSkills} />
             <RoleFitCard
                 roleFit={analysis.roleFit}

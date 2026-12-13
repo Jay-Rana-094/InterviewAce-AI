@@ -434,6 +434,13 @@ const ResumeUploader = () => {
                     <ATSDashboard
                         analysis={analysis}
                         historyData={historyData}
+                        userId={userId}
+                        bulletRewrites={
+                            uploadedResume?.bulletRewrites ?? null
+                        }
+                        bulletRewritesSource={
+                            uploadedResume?.bulletRewritesSource ?? ""
+                        }
                     />
                 </div>
             )}

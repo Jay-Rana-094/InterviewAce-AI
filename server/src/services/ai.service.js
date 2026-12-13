@@ -1,5 +1,7 @@
 import axios from "axios";
 
+import { parseBulletRewrites } from "../utils/bulletRewrites.js";
+
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
 const OPENROUTER_URL =
@@ -20,7 +22,9 @@ const MODELS = [
 // One chat-completions call against a single model. Returns the
 // reply text, or throws (empty replies count as a failure, so a
 // reasoning model that returns no text falls through to the next).
-async function postChat(model, messages) {
+// `timeoutMs` is optional; existing callers pass nothing and keep
+// axios's no-timeout default.
+async function postChat(model, messages, timeoutMs) {
   const apiKey = process.env.OPENROUTER_API_KEY;
 
   if (!apiKey) {
@@ -41,6 +45,7 @@ async function postChat(model, messages) {
         "HTTP-Referer": "http://localhost:5001",
         "X-Title": "InterviewAce AI",
       },
+      ...(timeoutMs ? { timeout: timeoutMs } : {}),
     }
   );
 
@@ -58,12 +63,12 @@ async function postChat(model, messages) {
 // (429), a provider error (5xx), or a network error (no status).
 // Auth (401) and bad-request (400) errors are not retried —
 // another model would fail the same way.
-async function chatWithFallback(messages) {
+async function chatWithFallback(messages, timeoutMs) {
   let lastError = null;
 
   for (const model of MODELS) {
     try {
-      return await postChat(model, messages);
+      return await postChat(model, messages, timeoutMs);
     } catch (err) {
       lastError = err;
 
@@ -84,10 +89,11 @@ async function chatWithFallback(messages) {
   throw lastError;
 }
 
-async function callOpenRouter(prompt) {
-  const content = await chatWithFallback([
-    { role: "user", content: prompt },
-  ]);
+async function callOpenRouter(prompt, timeoutMs) {
+  const content = await chatWithFallback(
+    [{ role: "user", content: prompt }],
+    timeoutMs
+  );
 
   return content.replace(/```json/g, "").replace(/```/g, "").trim();
 }
@@ -484,4 +490,79 @@ Exactly 3 improvements.
   const response = await callOpenRouter(prompt);
 
   return JSON.parse(response);
+};
+
+/* -------------------------------------------------------------------------- */
+/*                     RESUME BULLET REWRITES (Phase E1)                      */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Rewrite the weakest resume bullets the own-NLP engine flagged.
+ * ONE batched call for all bullets (max 5, enforced by the
+ * controller). `bullets` is [{ text, issues, fix }] from
+ * bulletAnalysis.weakest.
+ *
+ * The honesty rules are the whole point: a rewrite that invents a
+ * metric or a tool puts a lie on the user's resume, so the prompt
+ * forbids it and asks for [bracketed placeholders] instead — the
+ * UI highlights those so the user fills in their real numbers.
+ *
+ * Returns validated [{ original, rewrites: [option1, option2], why }]
+ * or throws (AI down, timeout, unparseable/invalid JSON) — the
+ * controller catches and serves template scaffolds instead.
+ */
+export const generateBulletRewrites = async (bullets) => {
+  const formattedBullets = bullets
+    .map(
+      (bullet, index) => `
+Bullet ${index + 1}: "${bullet.text}"
+Problems found: ${(bullet.issues || []).join("; ") || "none listed"}
+Suggested fix: ${bullet.fix || "tighten the wording"}`
+    )
+    .join("\n");
+
+  const prompt = `
+You are an expert resume writer helping a fresher strengthen weak resume bullets.
+
+Rewrite each bullet below. There are exactly ${bullets.length} bullets.
+
+${formattedBullets}
+
+Return ONLY valid JSON: an array with exactly ${bullets.length} objects, in the same order as the bullets.
+
+[
+  {
+    "original": "the bullet exactly as given",
+    "rewrites": [
+      "Impact-first option: lead with the result or outcome",
+      "Tech-first option: lead with the technology or method used"
+    ],
+    "why": "One short sentence on what improved."
+  }
+]
+
+Rules — these are strict:
+
+- Preserve every fact from the original bullet. NEVER invent metrics, numbers, percentages, user counts, tools, technologies, companies, or outcomes that are not in the original.
+- Where a metric would strengthen the bullet but the original has none, insert a bracketed placeholder the user must fill in, like [X%], [N users], or [measurable result]. Do the same for a missing technology: [key technology]. Never fill a placeholder with a made-up value.
+- Start every rewrite with a strong action verb (built, shipped, led, automated, designed, delivered).
+- Keep any technology already mentioned in the original.
+- No first-person pronouns (I, my, we). No weak phrases like "responsible for" or "worked on".
+- Each rewrite is one line, under 30 words.
+- The two options must take different angles: option 1 impact-first, option 2 tech-first. Do not return near-duplicates.
+- "why" is one short sentence naming what improved (verb, structure, placeholder for a number, etc.).
+- Only JSON. No markdown. No explanation.
+`;
+
+  /* Batched rewrite can be slow on free models; cap the wait so
+     the endpoint falls back to templates instead of hanging. */
+  const response = await callOpenRouter(prompt, 60000);
+
+  const entries = parseBulletRewrites(response, bullets);
+
+  if (!entries) {
+    throw new Error("AI returned invalid bullet rewrites.");
+  }
+
+  return entries;
 };

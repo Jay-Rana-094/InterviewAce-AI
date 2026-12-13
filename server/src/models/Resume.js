@@ -168,6 +168,33 @@ const resumeSchema = new mongoose.Schema(
             default: null,
         },
 
+        /*
+         * Phase E1 bullet rewrites: [{ original, rewrites: [a, b],
+         * why }] for bulletAnalysis.weakest, generated on demand by
+         * POST /api/resume/bullet-rewrites (AI, or template
+         * scaffolds when the AI is unavailable — see source).
+         * Upload creates a fresh Resume document, so these default
+         * null and never leak from a previous resume; JD-match
+         * re-analysis keeps them, and the endpoint only serves the
+         * cache when the originals still match the current weakest
+         * bullets exactly.
+         */
+        bulletRewrites: {
+            type: [mongoose.Schema.Types.Mixed],
+            default: null,
+        },
+
+        bulletRewritesAt: {
+            type: Date,
+            default: null,
+        },
+
+        /* "ai" | "template" | "" (never generated) */
+        bulletRewritesSource: {
+            type: String,
+            default: "",
+        },
+
         matchedKeywords: [
             {
                 type: String,

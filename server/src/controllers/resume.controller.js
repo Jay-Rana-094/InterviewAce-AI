@@ -10,7 +10,12 @@ import SavedJD from "../models/SavedJD.js";
 import {
   analyzeResume,
   generateResumeInterviewPrep,
+  generateBulletRewrites,
 } from "../services/ai.service.js";
+import {
+  buildTemplateRewrites,
+  rewritesMatchBullets,
+} from "../utils/bulletRewrites.js";
 import { analyzeResumeLocal } from "../nlp/index.js";
 import {
   ATS_BENCHMARK,
@@ -850,6 +855,132 @@ export const matchSavedJD = async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+/*
+POST /api/resume/bullet-rewrites
+Body: { userId, force? }
+
+Phase E1: stronger versions of the weakest bullets the own-NLP
+engine flagged (bulletAnalysis.weakest, max 5). One batched AI
+call returns two options per bullet (impact-first / tech-first)
+with [bracketed placeholders] wherever a metric or tool would
+help but the original does not provide one — never invented
+facts. If the AI fails or returns invalid output, template
+scaffolds derived from each bullet's issues are served instead
+and labelled source: "template".
+
+Caching: rewrites persist on the Resume document and are served
+from cache while they still match the current weakest bullets
+exactly (same texts, same order — rewritesMatchBullets). That
+fingerprint is the sound invalidation rule: a new upload creates
+a fresh document (bulletRewrites defaults null, nothing leaks),
+JD-match re-analysis of the same resume keeps the same weakest
+bullets so the cache stays valid, and any change to the weakest
+set forces regeneration. Dates alone cannot decide this —
+saving the rewrites itself bumps updatedAt. { force: true }
+always regenerates.
+*/
+const MAX_REWRITE_BULLETS = 5;
+
+export const createBulletRewrites = async (req, res) => {
+  try {
+    const { userId, force } = req.body;
+
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid userId is required.",
+      });
+    }
+
+    const resume = await Resume.findOne({ user: userId });
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "No resume found. Upload your resume from the Dashboard first.",
+      });
+    }
+
+    const weakest = (
+      Array.isArray(resume.bulletAnalysis?.weakest)
+        ? resume.bulletAnalysis.weakest
+        : []
+    )
+      .filter(
+        (bullet) =>
+          bullet &&
+          typeof bullet.text === "string" &&
+          bullet.text.trim()
+      )
+      .slice(0, MAX_REWRITE_BULLETS);
+
+    if (weakest.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "No weak bullets to rewrite. Upload and analyze a resume first — rewrites are generated for the weakest bullets the analysis flags.",
+      });
+    }
+
+    if (
+      !force &&
+      rewritesMatchBullets(resume.bulletRewrites, weakest)
+    ) {
+      return res.json({
+        success: true,
+        bulletRewrites: resume.bulletRewrites,
+        source: resume.bulletRewritesSource || "ai",
+        cached: true,
+      });
+    }
+
+    let bulletRewrites;
+    let source;
+
+    try {
+      bulletRewrites = await generateBulletRewrites(weakest);
+      source = "ai";
+    } catch (aiError) {
+      console.error(
+        "AI bullet rewrites failed, serving templates:",
+        aiError.message
+      );
+      bulletRewrites = buildTemplateRewrites(weakest);
+      source = "template";
+    }
+
+    resume.bulletRewrites = bulletRewrites;
+    resume.bulletRewritesAt = new Date();
+    resume.bulletRewritesSource = source;
+    resume.markModified("bulletRewrites");
+
+    try {
+      await resume.save();
+    } catch (error) {
+      /* Rewrites still return; only the cache is lost. */
+      console.error(
+        "Could not persist bullet rewrites:",
+        error.message
+      );
+    }
+
+    res.json({
+      success: true,
+      bulletRewrites,
+      source,
+      cached: false,
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not generate bullet rewrites.",
     });
   }
 };

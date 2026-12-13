@@ -100,3 +100,20 @@ export const matchSavedJD = async (jdId, userId) => {
 
   return response.data;
 };
+
+/* ---------------- Phase E1: bullet rewrites ---------------- */
+
+/*
+ * Stronger versions of the weakest analyzed bullets. Returns
+ * { success, bulletRewrites, source, cached } — source is "ai" or
+ * "template" (scaffolds served when the AI is unavailable).
+ * Cached rewrites return instantly; force regenerates.
+ */
+export const generateBulletRewrites = async (userId, force = false) => {
+  const response = await API.post("/resume/bullet-rewrites", {
+    userId,
+    force,
+  });
+
+  return response.data;
+};

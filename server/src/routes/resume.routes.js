@@ -12,6 +12,7 @@ import {
   listSavedJDs,
   deleteSavedJD,
   matchSavedJD,
+  createBulletRewrites,
 } from "../controllers/resume.controller.js";
 
 const router = express.Router();
@@ -88,6 +89,17 @@ Body: { userId, jobDescription }
 router.post(
   "/jd-match",
   matchJobDescription
+);
+
+/*
+POST
+/api/resume/bullet-rewrites
+Body: { userId, force? }
+Stronger versions of the weakest analyzed bullets (Phase E1).
+*/
+router.post(
+  "/bullet-rewrites",
+  createBulletRewrites
 );
 
 export default router;

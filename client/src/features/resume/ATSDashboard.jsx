@@ -152,7 +152,13 @@ const PercentileLine = ({ percentile }) => {
     );
 };
 
-const ATSDashboard = ({ analysis, historyData = null }) => {
+const ATSDashboard = ({
+    analysis,
+    historyData = null,
+    userId,
+    bulletRewrites = null,
+    bulletRewritesSource = "",
+}) => {
     if (!analysis) return null;
 
     return (
@@ -198,7 +204,12 @@ const ATSDashboard = ({ analysis, historyData = null }) => {
                 strongest skills, role fit, timeline, spelling.
                 Each card hides when its field is absent. */}
 
-            <ExplainabilityPanel analysis={analysis} />
+            <ExplainabilityPanel
+                analysis={analysis}
+                userId={userId}
+                bulletRewrites={bulletRewrites}
+                bulletRewritesSource={bulletRewritesSource}
+            />
 
             {/* Phase D: ATS across archived + current versions */}
 
