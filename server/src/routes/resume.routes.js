@@ -8,6 +8,7 @@ import {
   generateResumePrep,
   matchJobDescription,
   getResumeHistory,
+  getCurrentResume,
   createSavedJD,
   listSavedJDs,
   deleteSavedJD,
@@ -35,6 +36,19 @@ Previous analyzed versions + current point for the version graph.
 router.get(
   "/history/:userId",
   getResumeHistory
+);
+
+/*
+GET
+/api/resume/current/:userId
+Stored resume + analysis for dashboard mount, so revisiting the
+page restores the last upload instead of showing an empty state.
+Declared with the other specific GET routes, well before the
+legacy DELETE /:filename.
+*/
+router.get(
+  "/current/:userId",
+  getCurrentResume
 );
 
 /*

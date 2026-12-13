@@ -18,6 +18,7 @@ import {
     deleteResume,
     matchJobDescription,
     getResumeHistory,
+    getCurrentResume,
     listSavedJDs,
     saveJD,
     deleteSavedJD,
@@ -36,6 +37,10 @@ const ResumeUploader = () => {
 
     const [analysis, setAnalysis] =
         useState(null);
+
+    /* Stored-resume restore on mount (see effect below). */
+    const [loadingStored, setLoadingStored] =
+        useState(false);
 
     const [jobDescription, setJobDescription] =
         useState("");
@@ -71,11 +76,25 @@ const ResumeUploader = () => {
 
         let cancelled = false;
 
+        /*
+         * Restore the stored resume alongside history/library: the
+         * analysis used to live only in this component's state, so
+         * navigating away and back showed an empty page even though
+         * the Resume document was saved. allSettled keeps a failure
+         * (including the normal 404 for "no resume yet") from
+         * breaking the page, and the functional setters never
+         * overwrite a fresher upload that landed while loading.
+         */
+        setLoadingStored(true);
+
         Promise.allSettled([
             getResumeHistory(userId),
             listSavedJDs(userId),
-        ]).then(([historyResult, savedResult]) => {
+            getCurrentResume(userId),
+        ]).then(([historyResult, savedResult, currentResult]) => {
             if (cancelled) return;
+
+            setLoadingStored(false);
 
             if (historyResult.status === "fulfilled") {
                 setHistoryData(historyResult.value);
@@ -96,6 +115,31 @@ const ResumeUploader = () => {
                 console.error(
                     "Could not load saved JDs.",
                     savedResult.reason
+                );
+            }
+
+            if (currentResult.status === "fulfilled") {
+                const { resume, analysis: storedAnalysis } =
+                    currentResult.value;
+
+                if (resume) {
+                    setUploadedResume(
+                        (current) => current ?? resume
+                    );
+                }
+
+                if (storedAnalysis) {
+                    setAnalysis(
+                        (current) => current ?? storedAnalysis
+                    );
+                }
+            } else if (
+                currentResult.reason?.response?.status !== 404
+            ) {
+                /* 404 just means no resume uploaded yet. */
+                console.error(
+                    "Could not load stored resume.",
+                    currentResult.reason
                 );
             }
         });
@@ -407,6 +451,75 @@ const ResumeUploader = () => {
                 </motion.div>
             )}
 
+            {/*
+              * Stored resume restored on mount: show what is on file
+              * (with the same remove action) until a new file is
+              * selected to replace it.
+              */}
+            {!file && uploadedResume && (
+                <motion.div
+                    initial={{
+                        opacity: 0,
+                        y: 20,
+                    }}
+                    animate={{
+                        opacity: 1,
+                        y: 0,
+                    }}
+                    className="mt-6 rounded-2xl border border-slate-700 bg-slate-800 p-5"
+                >
+                    <div className="flex items-center justify-between">
+
+                        <div className="flex items-center gap-4">
+
+                            <FileText
+                                className="text-blue-400"
+                                size={35}
+                            />
+
+                            <div>
+
+                                <h3 className="font-semibold text-white">
+                                    {uploadedResume.originalName ||
+                                        uploadedResume.filename}
+                                </h3>
+
+                                <p className="text-sm text-slate-400">
+                                    Current resume
+                                    {uploadedResume.uploadedAt
+                                        ? ` • uploaded ${new Date(
+                                              uploadedResume.uploadedAt
+                                          ).toLocaleDateString("en-IN", {
+                                              day: "numeric",
+                                              month: "short",
+                                              year: "numeric",
+                                          })}`
+                                        : ""}
+                                    {" • select a new file to replace it"}
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <button
+                            onClick={removeResume}
+                            className="rounded-xl bg-red-600 p-3 transition hover:bg-red-700"
+                        >
+                            <Trash2 className="text-white" />
+                        </button>
+
+                    </div>
+                </motion.div>
+            )}
+
+            {loadingStored && !analysis && (
+                <div className="mt-6 flex items-center justify-center gap-3 text-slate-400">
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
+                    Loading your saved resume...
+                </div>
+            )}
+
             <button
                 onClick={handleUpload}
                 disabled={uploading}
@@ -417,10 +530,18 @@ const ResumeUploader = () => {
                         <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
                         Uploading...
                     </>
+                ) : file &&
+                  file.name !== uploadedResume?.originalName ? (
+                    <>
+                        <UploadCloud />
+                        Upload Resume
+                    </>
                 ) : uploadedResume ? (
                     <>
                         <CheckCircle />
-                        Uploaded Successfully
+                        {file
+                            ? "Uploaded Successfully"
+                            : "Current Resume Loaded"}
                     </>
                 ) : (
                     <>

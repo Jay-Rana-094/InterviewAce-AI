@@ -29,13 +29,16 @@
  * Extraction: glyph bullets (•, -, *, ▪...) with wrapped continuation
  * lines merged back in (PDF extraction breaks long bullets
  * mid-sentence), inline " • "-joined segments (extraction sometimes
- * glues bullets together), and — when the caller passes detected
- * sections — glyph bullets restricted to experience/projects plus
- * bullet-like lines inside those sections for resumes written without
- * glyphs. Title lines, date lines, tech-list lines and headings are
- * filtered out conservatively: a missed bullet costs a little
- * feedback, a false bullet (a job title scored as an accomplishment)
- * costs trust.
+ * glues bullets together), marker-only lines (pdf-parse puts the "•"
+ * glyph alone on its own line with the bullet text on the following
+ * lines, and sometimes glues the next bullet's glyph to the end of
+ * the previous bullet's last line as "\t•"), and — when the caller
+ * passes detected sections — glyph bullets restricted to
+ * experience/projects plus bullet-like lines inside those sections
+ * for resumes written without glyphs. Title lines, date lines,
+ * tech-list lines and headings are filtered out conservatively: a
+ * missed bullet costs a little feedback, a false bullet (a job title
+ * scored as an accomplishment) costs trust.
  *
  * Self-contained on purpose: it imports the dictionary/tokenizer/
  * stemmer directly instead of reaching into analyzer.js, so there is
@@ -220,6 +223,22 @@ const PASSIVE_PATTERN =
 /* ------------------------------------------------------------------ */
 
 const BULLET_GLYPH = /^[•\-*▪◦·–—>✓✔➤►»]\s+/;
+/*
+ * Marker-only line: pdf-parse emits the bullet glyph alone on its own
+ * line ("•") with the bullet text on the following lines. Dashes and
+ * ">" are excluded here — a lone "-" is as likely a separator or a
+ * hyphenation artifact as a bullet, and dash bullets virtually always
+ * carry their text on the same line.
+ */
+const BULLET_MARKER_ONLY = /^[•*▪◦·✓✔➤►»]\s*$/;
+/*
+ * Trailing marker: pdf-parse also glues the NEXT bullet's glyph onto
+ * the end of the previous bullet's last line ("...standards.\t•").
+ * Require a tab, 2+ spaces, or sentence punctuation before the glyph
+ * so ordinary text ending in " *" or similar is not misread.
+ */
+const TRAILING_MARKER_TAB = /(?:\t|\s{2,})[•*▪◦·✓✔➤►»]\s*$/;
+const TRAILING_MARKER_PUNCT = /([.!?])\s[•*▪◦·✓✔➤►»]\s*$/;
 const MAX_BULLETS = 60;
 
 const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
@@ -284,6 +303,22 @@ const looksLikeContinuation = (line) => {
 const isOpenEnded = (text) => !/[.!?:]["')\]]?$/.test(text.trim());
 
 /*
+ * Section heading ("PROFESSIONAL EXPERIENCE", "PROJECTS"): short and
+ * all-caps. A marker-only line followed by a heading had no bullet
+ * text (the glyph belonged to a list extraction dropped), so the
+ * pending bullet is discarded rather than swallowing the heading.
+ */
+const isSectionHeading = (line) => {
+  const words = line.split(/\s+/).filter(Boolean);
+  const letters = line.replace(/[^A-Za-z]/g, "");
+  return (
+    words.length <= 5 &&
+    letters.length >= 3 &&
+    letters === letters.toUpperCase()
+  );
+};
+
+/*
  * Collect bullet texts (original case, glyph stripped), de-duplicated.
  * `sections` is analyzer.js's detectSections() output when available;
  * standalone callers omit it and get glyph bullets only.
@@ -298,17 +333,62 @@ const isOpenEnded = (text) => !/[.!?:]["')\]]?$/.test(text.trim());
 const extractBullets = (lines, sections) => {
   const collected = []; // { text } in document order
   let openBullet = null; // last bullet still awaiting continuation
+  /*
+   * True while openBullet came from a marker-only (or trailing)
+   * glyph and has no text yet: the next content line IS the bullet
+   * text, even if it would fail the continuation filter (it may
+   * start with a year or a short title-case phrase).
+   */
+  let awaitingText = false;
 
   const push = (text) => {
     const bullet = { text: text.replace(/\s+/g, " ").trim() };
     collected.push(bullet);
     openBullet = isOpenEnded(bullet.text) ? bullet : null;
+    awaitingText = false;
     return bullet;
   };
 
+  /* Marker seen, text still to come on the following lines. */
+  const startPending = () => {
+    const bullet = { text: "" };
+    collected.push(bullet);
+    openBullet = bullet;
+    awaitingText = true;
+  };
+
+  const closeBullet = () => {
+    openBullet = null;
+    awaitingText = false;
+  };
+
   for (const line of lines) {
-    if (BULLET_GLYPH.test(line)) {
-      push(line.replace(BULLET_GLYPH, ""));
+    /* Blank line ends the current bullet block. */
+    if (!line) {
+      closeBullet();
+      continue;
+    }
+    if (BULLET_MARKER_ONLY.test(line)) {
+      startPending();
+      continue;
+    }
+    /*
+     * Trailing marker: strip the next bullet's glyph off this line's
+     * end; it opens a pending bullet once this line is consumed.
+     */
+    let text = line;
+    let trailingMarker = false;
+    if (TRAILING_MARKER_TAB.test(text)) {
+      text = text.replace(TRAILING_MARKER_TAB, "").trim();
+      trailingMarker = true;
+    } else if (TRAILING_MARKER_PUNCT.test(text)) {
+      text = text.replace(TRAILING_MARKER_PUNCT, "$1").trim();
+      trailingMarker = true;
+    }
+
+    if (BULLET_GLYPH.test(text)) {
+      push(text.replace(BULLET_GLYPH, ""));
+      if (trailingMarker) startPending();
       continue;
     }
     /*
@@ -316,23 +396,48 @@ const extractBullets = (lines, sections) => {
      * one line separated by " • ". Split when every segment is long
      * enough to be a real bullet.
      */
-    if (line.includes(" • ")) {
-      const segments = line.split(/\s•\s/).map((s) => s.trim());
+    if (text.includes(" • ")) {
+      const segments = text.split(/\s•\s/).map((s) => s.trim());
       if (segments.length >= 2 && segments.every((s) => wordCount(s) >= 4)) {
         segments.forEach(push);
+        if (trailingMarker) startPending();
         continue;
       }
     }
-    /* Wrapped continuation of the previous bullet. */
-    if (openBullet && looksLikeContinuation(line)) {
-      openBullet.text = `${openBullet.text} ${line.replace(/\s+/g, " ").trim()}`;
-      if (!isOpenEnded(openBullet.text)) openBullet = null;
+    /* First text line after a marker-only glyph. */
+    if (awaitingText && openBullet) {
+      if (isSectionHeading(text)) {
+        /* Glyph with no bullet behind it — discard the pending shell. */
+        collected.pop();
+        closeBullet();
+      } else {
+        openBullet.text = text.replace(/\s+/g, " ").trim();
+        awaitingText = false;
+        if (!isOpenEnded(openBullet.text)) openBullet = null;
+      }
+      if (trailingMarker) startPending();
       continue;
     }
-    openBullet = null;
+    /* Wrapped continuation of the previous bullet. */
+    if (openBullet && looksLikeContinuation(text)) {
+      openBullet.text = `${openBullet.text} ${text.replace(/\s+/g, " ").trim()}`;
+      if (!isOpenEnded(openBullet.text)) openBullet = null;
+      if (trailingMarker) startPending();
+      continue;
+    }
+    closeBullet();
+    if (trailingMarker) startPending();
   }
 
-  let bullets = collected.map((b) => b.text);
+  /*
+   * Drop empty pending shells (a trailing marker with no text behind
+   * it) before scoping: "" is a substring of every haystack, so a
+   * shell would otherwise count as the only in-scope bullet and wipe
+   * the real list.
+   */
+  let bullets = collected
+    .map((b) => b.text)
+    .filter((text) => wordCount(text) >= 3);
 
   if (sections?.experience?.present || sections?.projects?.present) {
     const haystack = normalizeText(
@@ -351,6 +456,14 @@ const extractBullets = (lines, sections) => {
       /* First line is the heading (may carry content after a colon). */
       for (const line of splitLines(section.text).slice(1)) {
         if (BULLET_GLYPH.test(line)) continue; // already collected
+        /* Marker-only / trailing-marker lines were collected above. */
+        if (BULLET_MARKER_ONLY.test(line)) continue;
+        if (
+          TRAILING_MARKER_TAB.test(line) ||
+          TRAILING_MARKER_PUNCT.test(line)
+        ) {
+          continue;
+        }
         if (looksLikeNonBullet(line)) continue;
         /*
          * Skip lines already absorbed as a merged continuation of a
@@ -538,7 +651,15 @@ const trimBulletText = (text) =>
  *          says so. averageScore is null when no bullets were found.
  */
 export const analyzeBullets = (resumeText, sections = null) => {
-  const lines = splitLines(resumeText ?? "");
+  /*
+   * Split preserving blank lines (unlike splitLines): a blank line
+   * ends a bullet block, which matters for marker-only extraction
+   * where the bullet text follows its glyph on later lines.
+   */
+  const lines = String(resumeText ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trim());
   const bulletTexts = extractBullets(lines, sections);
 
   if (bulletTexts.length === 0) {

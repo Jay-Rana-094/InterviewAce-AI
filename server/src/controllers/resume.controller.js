@@ -606,6 +606,101 @@ export const getResumeHistory = async (req, res) => {
 };
 
 /*
+ * Reassemble the upload-response analysis shape from a stored Resume
+ * document, so a revisited dashboard renders exactly as it did right
+ * after upload. toneScore/readabilityScore are not persisted (they
+ * are null on the AI-fallback path too, and the dashboard guards
+ * them); the JD match is stored split (jdMatchScore/...) and is
+ * returned both split and as the jdMatch object the upload response
+ * carries. Returns null for a stored-but-unanalyzed resume.
+ */
+const analysisFromResume = (resume) => {
+  if (!resume?.analyzed || !Number.isFinite(resume.atsScore)) {
+    return null;
+  }
+
+  return {
+    atsScore: resume.atsScore,
+    skillsScore: resume.skillsScore ?? null,
+    keywordScore: resume.keywordScore ?? null,
+    formatScore: resume.formatScore ?? null,
+    experienceScore: resume.experienceScore ?? null,
+    projectsScore: resume.projectsScore ?? null,
+    matchedKeywords: resume.matchedKeywords ?? [],
+    missingKeywords: resume.missingKeywords ?? [],
+    strengths: resume.strengths ?? [],
+    improvements: resume.improvements ?? [],
+    summary: resume.summary ?? "",
+    toneScore: null,
+    readabilityScore: null,
+    topSkills: resume.topSkills ?? [],
+    topKeywords: resume.topKeywords ?? [],
+    timeline: resume.timeline ?? null,
+    spellingIssues: resume.spellingIssues ?? [],
+    predictedCategory: resume.predictedCategory ?? null,
+    scoreBreakdown: resume.scoreBreakdown ?? null,
+    bulletAnalysis: resume.bulletAnalysis ?? null,
+    roleFit: resume.roleFit ?? null,
+    bestFitRole: resume.bestFitRole ?? null,
+    percentile: resume.percentile ?? null,
+    jdMatch:
+      resume.jdMatchScore != null
+        ? {
+            score: resume.jdMatchScore,
+            matchedKeywords: resume.jdMatchedKeywords ?? [],
+            missingKeywords: resume.jdMissingKeywords ?? [],
+          }
+        : null,
+    jdMatchScore: resume.jdMatchScore ?? null,
+    jdMatchedKeywords: resume.jdMatchedKeywords ?? [],
+    jdMissingKeywords: resume.jdMissingKeywords ?? [],
+    engine: resume.engine || "",
+  };
+};
+
+/*
+GET /api/resume/current/:userId
+The user's stored resume + its analysis, for dashboard mount: the
+analysis used to live only in upload-session state, so navigating
+away and back showed an empty page despite the Resume doc existing.
+404 when the user has no stored resume yet.
+*/
+export const getCurrentResume = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid userId is required.",
+      });
+    }
+
+    const resume = await Resume.findOne({ user: userId }).lean();
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message: "No resume uploaded yet.",
+      });
+    }
+
+    res.json({
+      success: true,
+      resume,
+      analysis: analysisFromResume(resume),
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not load the current resume.",
+    });
+  }
+};
+
+/*
 POST /api/resume/jds
 Body: { userId, title, company, text }
 

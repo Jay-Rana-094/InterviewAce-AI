@@ -62,6 +62,17 @@ export const getResumeHistory = async (userId) => {
   return response.data;
 };
 
+/*
+ * The user's stored resume + analysis ({ success, resume, analysis }),
+ * loaded on dashboard mount so revisiting the page restores the last
+ * upload. Rejects with 404 when no resume has been uploaded yet.
+ */
+export const getCurrentResume = async (userId) => {
+  const response = await API.get(`/resume/current/${userId}`);
+
+  return response.data;
+};
+
 /* ---------------- Phase D: saved JD library ---------------- */
 
 export const listSavedJDs = async (userId) => {
