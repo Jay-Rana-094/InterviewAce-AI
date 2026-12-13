@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { parseBulletRewrites } from "../utils/bulletRewrites.js";
+import { validateCoverLetter } from "../utils/coverLetter.js";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
@@ -565,4 +566,94 @@ Rules — these are strict:
   }
 
   return entries;
+};
+
+/* -------------------------------------------------------------------------- */
+/*                     COVER LETTER GENERATOR (Phase E2)                      */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Write a cover letter for one job from the user's stored resume.
+ * `highlights` carries the own-NLP analysis summary ({ topSkills,
+ * bestFitRole, strengths }) so the letter can lead with what the
+ * engine already measured; the full (capped) resume text grounds
+ * every claim.
+ *
+ * The honesty rules mirror the bullet rewrites: a letter that
+ * invents an employer, a metric, or a skill puts a lie in front
+ * of a recruiter, so the prompt forbids it and the reply is
+ * validated (plain text, 100-600 words, no markdown) before it
+ * reaches the user. Throws on AI failure or invalid output —
+ * the controller catches and serves a template skeleton instead.
+ */
+export const generateCoverLetter = async ({
+  resumeText,
+  highlights = {},
+  jdText,
+  title = "",
+  company = "",
+  tone = "professional",
+  candidateName = "",
+}) => {
+  const topSkills = Array.isArray(highlights.topSkills)
+    ? highlights.topSkills.filter(Boolean)
+    : [];
+  const strengths = Array.isArray(highlights.strengths)
+    ? highlights.strengths.filter(Boolean)
+    : [];
+
+  const prompt = `
+You are an expert career writer drafting a cover letter for a fresher applying to a software role.
+
+Write the letter in the first person, as the candidate. Tone: ${tone}.
+
+Job title: ${title || "not specified"}
+Company: ${company || "not specified"}
+Candidate name for the sign-off: ${candidateName || "[Your Name]"}
+Best-fit role from resume analysis: ${highlights.bestFitRole || "not measured"}
+Top skills from resume analysis: ${topSkills.join(", ") || "see resume"}
+Strengths from resume analysis: ${strengths.join("; ") || "see resume"}
+
+Job description:
+
+${jdText}
+
+Candidate resume:
+
+${resumeText}
+
+Structure:
+- Greeting addressed to the hiring team (name the company if known, otherwise a neutral "Dear Hiring Team,").
+- Opening paragraph: the role being applied for and a one-line hook grounded in the resume.
+- Evidence paragraph(s): 2-3 concrete achievements or projects from the resume that are most relevant to this job description, naming the technologies actually used.
+- Why-this-company paragraph: grounded only in what the job description itself says about the role, team, or product.
+- Closing paragraph with a polite call to action (an interview or a conversation).
+- Sign-off ("Sincerely," or similar) followed by the candidate name given above.
+
+Rules — these are strict:
+
+- Use ONLY facts present in the resume. NEVER invent employers, job titles, metrics, numbers, percentages, skills, technologies, certifications, or years of experience.
+- Mirror keywords from the job description only where the resume genuinely supports them. If the job asks for something the resume does not show, do not claim it.
+- Do not invent facts about the company beyond what the job description states.
+- 250-350 words total.
+- Plain text only. No markdown, no bold, no headings, no bullet points, no subject line.
+- Separate paragraphs with a blank line.
+- Return ONLY the letter text. No explanation before or after it.
+`;
+
+  /* Raw chat (not callOpenRouter) so markdown fences survive to
+     the validator and reject the reply instead of being silently
+     stripped. 60s cap like the bullet rewrites. */
+  const response = await chatWithFallback(
+    [{ role: "user", content: prompt }],
+    60000
+  );
+
+  const letter = validateCoverLetter(response);
+
+  if (!letter) {
+    throw new Error("AI returned an invalid cover letter.");
+  }
+
+  return letter;
 };

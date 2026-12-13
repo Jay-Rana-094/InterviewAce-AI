@@ -128,3 +128,24 @@ export const generateBulletRewrites = async (userId, force = false) => {
 
   return response.data;
 };
+
+/* ---------------- Phase E2: cover letter ---------------- */
+
+/*
+ * Cover letter for one job from the stored resume. Pass exactly
+ * one of { jdId } (saved library entry; the letter is saved back
+ * onto it and the updated jd returns) or { jobDescription, title,
+ * company } (pasted JD, nothing persisted). Tone is
+ * "professional" | "friendly" | "confident". Returns
+ * { success, coverLetter, source, tone, jd? } — source is "ai"
+ * or "template" (skeleton served when the AI is unavailable).
+ * Every call regenerates and overwrites any stored letter.
+ */
+export const generateCoverLetter = async (userId, options = {}) => {
+  const response = await API.post("/resume/cover-letter", {
+    userId,
+    ...options,
+  });
+
+  return response.data;
+};

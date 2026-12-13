@@ -56,6 +56,28 @@ const savedJDSchema = new mongoose.Schema(
                 type: String,
             },
         ],
+
+        /*
+         * Phase E2 cover letter for this saved JD, generated on
+         * demand by POST /api/resume/cover-letter (AI, or a
+         * template skeleton when the AI is unavailable). Each
+         * generation overwrites the previous letter.
+         */
+        coverLetter: {
+            type: String,
+            default: "",
+        },
+
+        coverLetterAt: {
+            type: Date,
+            default: null,
+        },
+
+        /* "professional" | "friendly" | "confident" | "" */
+        coverLetterTone: {
+            type: String,
+            default: "",
+        },
     },
     {
         timestamps: true,

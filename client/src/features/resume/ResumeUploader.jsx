@@ -4,6 +4,9 @@ import ATSDashboard from "./ATSDashboard";
 import {
     BookmarkPlus,
     Building2,
+    Copy,
+    Download,
+    Mail,
     UploadCloud,
     FileText,
     RefreshCw,
@@ -23,7 +26,18 @@ import {
     saveJD,
     deleteSavedJD,
     matchSavedJD,
+    generateCoverLetter,
 } from "@/api/resume.api";
+import {
+    countWords,
+    coverLetterFilename,
+} from "./utils/coverLetter";
+
+const COVER_LETTER_TONES = [
+    { value: "professional", label: "Professional" },
+    { value: "friendly", label: "Friendly" },
+    { value: "confident", label: "Confident" },
+];
 
 const ResumeUploader = () => {
     const { user } = useAuth();
@@ -55,6 +69,22 @@ const ResumeUploader = () => {
     const [savingJD, setSavingJD] = useState(false);
     const [matchingSavedId, setMatchingSavedId] = useState(null);
     const [deletingSavedId, setDeletingSavedId] = useState(null);
+
+    /*
+     * Phase E2 cover-letter state. selectedSavedJdId tracks which
+     * library entry the JD box currently mirrors: generation then
+     * sends jdId (letter persists on that entry) instead of the
+     * pasted text. Any manual edit to the JD/title/company breaks
+     * the mirror and clears the selection.
+     */
+    const [selectedSavedJdId, setSelectedSavedJdId] =
+        useState(null);
+    const [coverTone, setCoverTone] = useState("professional");
+    const [coverLetter, setCoverLetter] = useState("");
+    /* "ai" | "template" | "saved" | "" (nothing generated yet) */
+    const [coverSource, setCoverSource] = useState("");
+    const [generatingCover, setGeneratingCover] =
+        useState(false);
 
     /*
      * History/library loads are supporting data: failures are
@@ -248,6 +278,9 @@ const ResumeUploader = () => {
             );
 
             setSavedJDs((current) => [res.jd, ...current]);
+            /* The box now mirrors this entry, so a generated
+               cover letter persists onto it. */
+            setSelectedSavedJdId(res.jd._id);
             toast.success("Job description saved!");
         } catch (err) {
             console.error(err);
@@ -264,6 +297,115 @@ const ResumeUploader = () => {
         setJobDescription(jd.text || "");
         setJdTitle(jd.title || "");
         setJdCompany(jd.company || "");
+        setSelectedSavedJdId(jd._id);
+
+        /* A stored cover letter loads into the panel with it. */
+        setCoverLetter(jd.coverLetter || "");
+        setCoverSource(jd.coverLetter ? "saved" : "");
+        if (
+            COVER_LETTER_TONES.some(
+                (option) => option.value === jd.coverLetterTone
+            )
+        ) {
+            setCoverTone(jd.coverLetterTone);
+        }
+    };
+
+    /*
+     * Manual edits break the mirror with the selected saved JD:
+     * generation then uses the pasted text/title/company instead
+     * of silently writing onto the library entry.
+     */
+    const handleJobDescriptionChange = (value) => {
+        setJobDescription(value);
+        setSelectedSavedJdId(null);
+    };
+
+    const handleJdTitleChange = (value) => {
+        setJdTitle(value);
+        setSelectedSavedJdId(null);
+    };
+
+    const handleJdCompanyChange = (value) => {
+        setJdCompany(value);
+        setSelectedSavedJdId(null);
+    };
+
+    const handleGenerateCoverLetter = async () => {
+        if (!selectedSavedJdId && !jobDescription.trim()) {
+            toast.error(
+                "Paste a job description or pick a saved job first."
+            );
+            return;
+        }
+
+        try {
+            setGeneratingCover(true);
+
+            const res = await generateCoverLetter(
+                userId,
+                selectedSavedJdId
+                    ? { jdId: selectedSavedJdId, tone: coverTone }
+                    : {
+                          jobDescription,
+                          title: jdTitle,
+                          company: jdCompany,
+                          tone: coverTone,
+                      }
+            );
+
+            setCoverLetter(res.coverLetter || "");
+            setCoverSource(res.source || "");
+
+            if (res.jd) {
+                setSavedJDs((current) =>
+                    current.map((item) =>
+                        item._id === res.jd._id ? res.jd : item
+                    )
+                );
+            }
+
+            toast.success(
+                res.source === "template"
+                    ? "Template letter ready — fill in the [brackets]."
+                    : "Cover letter generated!"
+            );
+        } catch (err) {
+            console.error(err);
+            toast.error(
+                err.response?.data?.message ||
+                "Cover letter generation failed."
+            );
+        } finally {
+            setGeneratingCover(false);
+        }
+    };
+
+    const handleCopyCoverLetter = async () => {
+        try {
+            await navigator.clipboard.writeText(coverLetter);
+            toast.success(
+                coverLetter.includes("[")
+                    ? "Copied — remember to fill in the [brackets]."
+                    : "Cover letter copied!"
+            );
+        } catch {
+            toast.error("Could not copy. Select the text manually.");
+        }
+    };
+
+    const handleDownloadCoverLetter = () => {
+        const blob = new Blob([coverLetter], {
+            type: "text/plain;charset=utf-8",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = coverLetterFilename(jdCompany, jdTitle);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     };
 
     const handleMatchSavedJD = async (jd) => {
@@ -304,6 +446,9 @@ const ResumeUploader = () => {
             setSavedJDs((current) =>
                 current.filter((item) => item._id !== jd._id)
             );
+            if (selectedSavedJdId === jd._id) {
+                setSelectedSavedJdId(null);
+            }
             toast.success("Saved job deleted.");
         } catch (err) {
             console.error(err);
@@ -607,7 +752,9 @@ const ResumeUploader = () => {
                     <textarea
                         value={jobDescription}
                         onChange={(e) =>
-                            setJobDescription(e.target.value)
+                            handleJobDescriptionChange(
+                                e.target.value
+                            )
                         }
                         rows={6}
                         placeholder="Paste the job description here..."
@@ -632,6 +779,159 @@ const ResumeUploader = () => {
                         )}
                     </button>
 
+                    {/* Phase E2 cover letter generator */}
+                    <div className="mt-8 border-t border-slate-800 pt-8">
+                        <div className="mb-5 flex items-center gap-3">
+                            <Mail
+                                size={24}
+                                className="text-emerald-400"
+                            />
+                            <div>
+                                <h3 className="text-xl font-bold text-white">
+                                    Cover Letter
+                                </h3>
+                                <p className="text-sm text-slate-400">
+                                    Written from your resume for
+                                    this job — only facts your
+                                    resume actually shows.
+                                    {selectedSavedJdId
+                                        ? " It will be saved on the selected job."
+                                        : ""}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="text-sm font-semibold text-slate-300">
+                                Tone
+                            </span>
+                            {COVER_LETTER_TONES.map((option) => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() =>
+                                        setCoverTone(option.value)
+                                    }
+                                    className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                                        coverTone === option.value
+                                            ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                                            : "border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/40"
+                                    }`}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleGenerateCoverLetter}
+                            disabled={
+                                generatingCover ||
+                                (!selectedSavedJdId &&
+                                    !jobDescription.trim())
+                            }
+                            className="mt-4 flex w-full items-center justify-center gap-3 rounded-2xl bg-emerald-600 py-3.5 font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                            {generatingCover ? (
+                                <>
+                                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                    Writing your letter...
+                                </>
+                            ) : (
+                                <>
+                                    <Mail size={19} />
+                                    {coverLetter
+                                        ? "Regenerate cover letter"
+                                        : "Generate cover letter"}
+                                </>
+                            )}
+                        </button>
+
+                        {!selectedSavedJdId &&
+                            !jobDescription.trim() && (
+                                <p className="mt-3 text-sm text-slate-500">
+                                    Paste a job description above
+                                    or pick a saved job below to
+                                    generate a letter for it.
+                                </p>
+                            )}
+
+                        {coverLetter && (
+                            <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-800/50 p-5">
+                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-200">
+                                        <Mail
+                                            size={16}
+                                            className="text-emerald-400"
+                                        />
+                                        Your cover letter
+                                        <span className="font-normal text-slate-500">
+                                            (editable)
+                                        </span>
+                                    </span>
+
+                                    {coverSource === "template" ? (
+                                        <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                                            Template — fill in the
+                                            [brackets]
+                                        </span>
+                                    ) : coverSource === "saved" ? (
+                                        <span className="rounded-full border border-slate-600 bg-slate-700/40 px-3 py-1 text-xs font-semibold text-slate-300">
+                                            Saved letter
+                                        </span>
+                                    ) : coverSource === "ai" ? (
+                                        <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                                            AI-generated from your
+                                            resume
+                                        </span>
+                                    ) : null}
+                                </div>
+
+                                <textarea
+                                    value={coverLetter}
+                                    onChange={(e) =>
+                                        setCoverLetter(
+                                            e.target.value
+                                        )
+                                    }
+                                    rows={14}
+                                    className="w-full resize-y rounded-2xl border border-slate-700 bg-slate-900 p-4 leading-relaxed text-slate-100 outline-none transition focus:border-emerald-500"
+                                />
+
+                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                                    <span className="text-sm text-slate-500">
+                                        {countWords(coverLetter)}{" "}
+                                        words
+                                    </span>
+
+                                    <div className="flex flex-wrap gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={
+                                                handleCopyCoverLetter
+                                            }
+                                            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                                        >
+                                            <Copy size={15} />
+                                            Copy
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={
+                                                handleDownloadCoverLetter
+                                            }
+                                            className="inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-700/40 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
+                                        >
+                                            <Download size={15} />
+                                            Download .txt
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Phase D saved JD library */}
                     <div className="mt-8 border-t border-slate-800 pt-8">
                         <div className="mb-5 flex items-center gap-3">
@@ -655,7 +955,9 @@ const ResumeUploader = () => {
                                 type="text"
                                 value={jdTitle}
                                 onChange={(e) =>
-                                    setJdTitle(e.target.value)
+                                    handleJdTitleChange(
+                                        e.target.value
+                                    )
                                 }
                                 placeholder="Job title (optional)"
                                 className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-violet-500"
@@ -664,7 +966,9 @@ const ResumeUploader = () => {
                                 type="text"
                                 value={jdCompany}
                                 onChange={(e) =>
-                                    setJdCompany(e.target.value)
+                                    handleJdCompanyChange(
+                                        e.target.value
+                                    )
                                 }
                                 placeholder="Company (optional)"
                                 className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-violet-500"
@@ -700,7 +1004,12 @@ const ResumeUploader = () => {
                                         onClick={() =>
                                             loadSavedJD(jd)
                                         }
-                                        className="cursor-pointer rounded-2xl border border-slate-800 bg-slate-800/50 p-5 transition hover:border-violet-500/40"
+                                        className={`cursor-pointer rounded-2xl border p-5 transition hover:border-violet-500/40 ${
+                                            selectedSavedJdId ===
+                                            jd._id
+                                                ? "border-violet-500/60 bg-violet-500/10"
+                                                : "border-slate-800 bg-slate-800/50"
+                                        }`}
                                         title="Load this JD into the box above"
                                     >
                                         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -734,13 +1043,29 @@ const ResumeUploader = () => {
                                                 )}
                                             </div>
 
-                                            {jd.lastMatchScore !=
-                                                null && (
-                                                <span className="rounded-full border border-violet-500/40 bg-violet-500/10 px-3 py-1 font-mono text-sm font-bold text-violet-300">
-                                                    {jd.lastMatchScore}%
-                                                    match
-                                                </span>
-                                            )}
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {jd.coverLetter && (
+                                                    <span
+                                                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300"
+                                                        title="A cover letter is saved for this job — click to load it"
+                                                    >
+                                                        <Mail
+                                                            size={13}
+                                                        />
+                                                        Cover letter
+                                                    </span>
+                                                )}
+
+                                                {jd.lastMatchScore !=
+                                                    null && (
+                                                    <span className="rounded-full border border-violet-500/40 bg-violet-500/10 px-3 py-1 font-mono text-sm font-bold text-violet-300">
+                                                        {
+                                                            jd.lastMatchScore
+                                                        }
+                                                        % match
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
 
                                         <div className="mt-4 flex flex-wrap gap-3">

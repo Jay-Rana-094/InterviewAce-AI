@@ -11,11 +11,17 @@ import {
   analyzeResume,
   generateResumeInterviewPrep,
   generateBulletRewrites,
+  generateCoverLetter,
 } from "../services/ai.service.js";
 import {
   buildTemplateRewrites,
   rewritesMatchBullets,
 } from "../utils/bulletRewrites.js";
+import {
+  COVER_LETTER_TONES,
+  buildTemplateCoverLetter,
+  extractCandidateName,
+} from "../utils/coverLetter.js";
 import { analyzeResumeLocal } from "../nlp/index.js";
 import {
   ATS_BENCHMARK,
@@ -1076,6 +1082,230 @@ export const createBulletRewrites = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Could not generate bullet rewrites.",
+    });
+  }
+};
+
+/*
+POST /api/resume/cover-letter
+Body: { userId, jdId?, jobDescription?, title?, company?, tone? }
+
+Phase E2: a cover letter for one job, written from the user's
+stored resume. Exactly one job source: a saved JD (jdId, with
+ownership check — title/company/text come from the library entry
+and the generated letter is saved back onto it) or a pasted
+jobDescription (title/company from the body, nothing persisted).
+Tone is professional (default), friendly, or confident.
+
+The AI writes from the extracted resume text (capped for the
+prompt) plus the own-NLP highlights already stored on the Resume
+(topSkills, bestFitRole, strengths), under strict no-invention
+rules. If the AI fails or returns invalid output, a template
+skeleton with [bracketed placeholders] is served instead and
+labelled source: "template" — same honesty pattern as the
+bullet rewrites. Every call regenerates and overwrites any
+letter stored on the saved JD; the client labels the button
+"Regenerate" when one already exists.
+*/
+const MAX_COVER_LETTER_RESUME_CHARS = 6000;
+const MAX_COVER_LETTER_JD_CHARS = 20000;
+
+export const createCoverLetter = async (req, res) => {
+  try {
+    const { userId, jdId, jobDescription, title, company, tone } =
+      req.body;
+
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid userId is required.",
+      });
+    }
+
+    const selectedTone = tone || "professional";
+
+    if (!COVER_LETTER_TONES.includes(selectedTone)) {
+      return res.status(400).json({
+        success: false,
+        message: `Tone must be one of: ${COVER_LETTER_TONES.join(", ")}.`,
+      });
+    }
+
+    const hasJdId =
+      typeof jdId === "string" && jdId.trim().length > 0;
+    const hasJobDescription =
+      typeof jobDescription === "string" &&
+      jobDescription.trim().length > 0;
+
+    if (hasJdId === hasJobDescription) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Provide exactly one of jdId (a saved job) or jobDescription (pasted text).",
+      });
+    }
+
+    if (hasJdId && !isValidObjectId(jdId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid jdId is required.",
+      });
+    }
+
+    if (
+      hasJobDescription &&
+      jobDescription.length > MAX_SAVED_JD_TEXT_LENGTH
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Job description text is too long.",
+      });
+    }
+
+    const resume = await Resume.findOne({ user: userId });
+
+    if (!resume) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "No resume found. Upload your resume from the Dashboard first.",
+      });
+    }
+
+    if (!fs.existsSync(resume.filePath)) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Your saved resume file is missing. Please upload your resume again from the Dashboard.",
+      });
+    }
+
+    /* Resolve the job: saved library entry or pasted text. */
+    let savedJD = null;
+    let jdText;
+    let jdTitle;
+    let jdCompany;
+
+    if (hasJdId) {
+      savedJD = await SavedJD.findOne({
+        _id: jdId,
+        user: userId,
+      });
+
+      if (!savedJD) {
+        return res.status(404).json({
+          success: false,
+          message: "Saved job description not found.",
+        });
+      }
+
+      jdText = savedJD.text;
+      jdTitle = savedJD.title || "";
+      jdCompany = savedJD.company || "";
+    } else {
+      jdText = jobDescription.trim();
+      jdTitle = cleanShortText(title);
+      jdCompany = cleanShortText(company);
+    }
+
+    const resumeText = (
+      await extractResumeText({
+        originalname: resume.originalName,
+        path: resume.filePath,
+      })
+    ).slice(0, MAX_COVER_LETTER_RESUME_CHARS);
+
+    /*
+     * Own-NLP highlights already measured on the stored analysis.
+     * topSkills entries are { skill, depth, mentions }; tolerate
+     * plain strings from older analyses.
+     */
+    const topSkills = (Array.isArray(resume.topSkills)
+      ? resume.topSkills
+      : []
+    )
+      .map((entry) =>
+        typeof entry === "string" ? entry : entry?.skill
+      )
+      .filter(
+        (skill) => typeof skill === "string" && skill.trim()
+      )
+      .slice(0, 8);
+
+    const highlights = {
+      topSkills,
+      bestFitRole: resume.bestFitRole || "",
+      strengths: (Array.isArray(resume.strengths)
+        ? resume.strengths
+        : []
+      ).slice(0, 3),
+    };
+
+    const candidateName = extractCandidateName(resumeText);
+
+    let coverLetter;
+    let source;
+
+    try {
+      coverLetter = await generateCoverLetter({
+        resumeText,
+        highlights,
+        jdText: jdText.slice(0, MAX_COVER_LETTER_JD_CHARS),
+        title: jdTitle,
+        company: jdCompany,
+        tone: selectedTone,
+        candidateName,
+      });
+      source = "ai";
+    } catch (aiError) {
+      console.error(
+        "AI cover letter failed, serving template:",
+        aiError.message
+      );
+      coverLetter = buildTemplateCoverLetter({
+        title: jdTitle,
+        company: jdCompany,
+        tone: selectedTone,
+        topSkills,
+        bestFitRole: highlights.bestFitRole,
+        candidateName,
+      });
+      source = "template";
+    }
+
+    /*
+     * Persist on the saved JD so the library can show and reload
+     * the letter. Best-effort: the letter still returns if the
+     * save fails.
+     */
+    if (savedJD) {
+      savedJD.coverLetter = coverLetter;
+      savedJD.coverLetterAt = new Date();
+      savedJD.coverLetterTone = selectedTone;
+
+      try {
+        await savedJD.save();
+      } catch (error) {
+        console.error(
+          "Could not persist cover letter:",
+          error.message
+        );
+      }
+    }
+
+    res.json({
+      success: true,
+      coverLetter,
+      source,
+      tone: selectedTone,
+      ...(savedJD ? { jd: savedJD } : {}),
+    });
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Could not generate the cover letter.",
     });
   }
 };

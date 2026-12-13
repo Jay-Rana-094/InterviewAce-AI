@@ -14,6 +14,7 @@ import {
   deleteSavedJD,
   matchSavedJD,
   createBulletRewrites,
+  createCoverLetter,
 } from "../controllers/resume.controller.js";
 
 const router = express.Router();
@@ -117,3 +118,15 @@ router.post(
 );
 
 export default router;
+
+/*
+POST
+/api/resume/cover-letter
+Body: { userId, jdId?, jobDescription?, title?, company?, tone? }
+Cover letter for one job from the stored resume (Phase E2).
+Exactly one of jdId / jobDescription.
+*/
+router.post(
+  "/cover-letter",
+  createCoverLetter
+);
