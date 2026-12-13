@@ -142,6 +142,21 @@ const resumeSchema = new mongoose.Schema(
             default: [],
         },
 
+        /*
+         * Phase C multi-role fit: ranked role scores with matched /
+         * missing profile skills, plus the top role denormalized for
+         * quick display. Null on AI-fallback and older analyses.
+         */
+        roleFit: {
+            type: [mongoose.Schema.Types.Mixed],
+            default: null,
+        },
+
+        bestFitRole: {
+            type: String,
+            default: null,
+        },
+
         matchedKeywords: [
             {
                 type: String,

@@ -72,6 +72,9 @@ const runAnalysis = async (resumeText, jobDescription = "") => {
       topKeywords: [],
       timeline: null,
       spellingIssues: [],
+      /* Phase C role fit exists only on the local path. */
+      roleFit: null,
+      bestFitRole: null,
       engine: "ai-fallback",
     };
   }
@@ -130,6 +133,10 @@ const analysisFields = (analysis) => ({
   timeline: analysis.timeline ?? null,
 
   spellingIssues: analysis.spellingIssues ?? [],
+
+  roleFit: analysis.roleFit ?? null,
+
+  bestFitRole: analysis.bestFitRole ?? null,
 
   analyzed: true,
 });
@@ -362,6 +369,7 @@ export const matchJobDescription = async (req, res) => {
       "topKeywords",
       "timeline",
       "spellingIssues",
+      "roleFit",
     ]) {
       resume.markModified(path);
     }

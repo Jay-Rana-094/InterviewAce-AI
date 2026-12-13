@@ -28,6 +28,8 @@
  *      factors, cited from the same findings the formula consumed)
  *   -> bullet-level feedback (weakest bullets + fixes; feedback only,
  *      never feeds the ATS blend)
+ *   -> multi-role fit (weighted role profiles over detected skills +
+ *      evidence depth; additive interpretation, never feeds ATS)
  *   -> optional job-description matching (dictionary coverage blended
  *      with TF-IDF cosine similarity)
  *
@@ -69,6 +71,7 @@ import { classifyResume } from "./classifier.js";
 import { checkSpelling } from "./spellcheck.js";
 import { parseTimeline } from "./timeline.js";
 import { analyzeBullets } from "./bullets.js";
+import { scoreRoleFit } from "./roles.js";
 
 /* ------------------------------------------------------------------ */
 /* Skill matching                                                      */
@@ -1923,6 +1926,27 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
     spellingIssues: highConfidenceSpelling,
   };
 
+  /*
+   * Phase C multi-role fit. Reuse this pipeline's detected skills and
+   * evidence depths rather than re-matching the dictionary: role fit
+   * is an additive interpretation of the same evidence, and it never
+   * feeds atsScore or any existing component score.
+   */
+  const detectedSkills = new Map(
+    [...foundSkills.values()].map((skill) => {
+      const evidence = depthMap.get(skill.name);
+      return [
+        skill.name,
+        {
+          ...skill,
+          depth: evidence?.depth ?? 1,
+          mentions: evidence?.mentions ?? skill.count,
+        },
+      ];
+    })
+  );
+  const roleFit = scoreRoleFit(detectedSkills);
+
   return {
     atsScore,
     skillsScore: skills.score,
@@ -1949,6 +1973,9 @@ export const analyzeResumeLocal = (resumeText, jobDescription = "") => {
      * Neither feeds any score above — they narrate and coach. */
     scoreBreakdown,
     bulletAnalysis: analyzeBullets(resumeText, sections),
+    /* Additive Phase C fields: ranked role fit + the top role. */
+    roleFit,
+    bestFitRole: roleFit[0]?.role ?? null,
     jdMatch:
       typeof jobDescription === "string" && jobDescription.trim().length > 0
         ? matchJobDescription(foundSkills, resumeText, jobDescription)

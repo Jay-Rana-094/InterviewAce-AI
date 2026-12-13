@@ -149,8 +149,8 @@ const ATSDashboard = ({ analysis }) => {
                 projectsScore={analysis.projectsScore}
             />
 
-            {/* Phase B explainability: why this score, bullet
-                feedback, strongest skills, timeline, spelling.
+            {/* Explainability: why this score, bullet feedback,
+                strongest skills, role fit, timeline, spelling.
                 Each card hides when its field is absent. */}
 
             <ExplainabilityPanel analysis={analysis} />

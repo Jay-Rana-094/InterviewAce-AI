@@ -24,3 +24,4 @@ export { stem, stemTokens } from "./stemmer.js";
 export { parseTimeline } from "./timeline.js";
 export { classifyResume } from "./classifier.js";
 export { analyzeBullets } from "./bullets.js";
+export { ROLE_PROFILES, scoreRoleFit } from "./roles.js";

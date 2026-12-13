@@ -7,6 +7,7 @@ import {
     CalendarRange,
     CheckCircle2,
     ChevronDown,
+    Compass,
     Layers,
     Lightbulb,
     ListChecks,
@@ -20,9 +21,9 @@ import {
  *
  * Every card here renders only when its field exists on the analysis:
  * own-NLP analyses carry scoreBreakdown / bulletAnalysis /
- * predictedCategory / topSkills / timeline / spellingIssues, while
- * AI-fallback and pre-Phase-B stored analyses don't — those render
- * exactly as before, with no empty shells.
+ * predictedCategory / topSkills / roleFit / timeline / spellingIssues,
+ * while AI-fallback and pre-Phase-B stored analyses don't — those
+ * render exactly as before, with no empty shells.
  *
  * Data shape is identical from the upload/jd-match response and from
  * the stored Resume document (the controller persists these fields
@@ -365,6 +366,189 @@ const TopSkills = ({ topSkills }) => {
 };
 
 /* ------------------------------------------------------------------ */
+/* Multi-role fit                                                      */
+/* ------------------------------------------------------------------ */
+
+const roleBarClass = (score) =>
+    score >= 75
+        ? "from-emerald-500 to-cyan-400"
+        : score >= 45
+          ? "from-violet-500 to-cyan-400"
+          : "from-slate-500 to-slate-400";
+
+const RoleSkillChips = ({ label, skills, positive }) => {
+    if (!Array.isArray(skills) || skills.length === 0) return null;
+
+    return (
+        <div>
+            <p className="micro-label mb-2">{label}</p>
+            <div className="flex flex-wrap gap-2">
+                {skills.map((skill) => (
+                    <span
+                        key={skill}
+                        className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+                            positive
+                                ? "border border-green-500/30 bg-green-500/15 text-green-400"
+                                : "border border-amber-500/30 bg-amber-500/15 text-amber-400"
+                        }`}
+                    >
+                        {skill}
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+/*
+ * Ranked fit against six weighted role profiles. The server sends
+ * roles already sorted; the best fit is highlighted and expanded by
+ * default so its evidence and gaps are visible without a click.
+ * Other roles expand in place. Hidden entirely for old analyses and
+ * the AI fallback, where roleFit is absent/null.
+ */
+const RoleFitCard = ({ roleFit, bestFitRole }) => {
+    const roles = Array.isArray(roleFit)
+        ? roleFit.filter(
+              (entry) =>
+                  entry &&
+                  typeof entry.role === "string" &&
+                  Number.isFinite(entry.score)
+          )
+        : [];
+    const bestRole = bestFitRole || roles[0]?.role;
+    const [expandedRole, setExpandedRole] = useState(bestRole);
+
+    if (roles.length === 0) return null;
+
+    const activeRole = roles.some((entry) => entry.role === expandedRole)
+        ? expandedRole
+        : bestRole;
+
+    return (
+        <motion.div {...cardMotion} className={cardClass}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <Compass className="text-violet-400" size={28} />
+                    <div>
+                        <h2 className="text-2xl font-bold text-white">
+                            Role Fit
+                        </h2>
+                        <p className="text-slate-400">
+                            Which software role your evidence fits best.
+                        </p>
+                    </div>
+                </div>
+                {bestRole && (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-violet-500/40 bg-violet-500/10 px-4 py-1.5 text-sm font-semibold text-violet-300">
+                        <BadgeCheck size={16} />
+                        Best fit: {bestRole}
+                    </span>
+                )}
+            </div>
+
+            <div className="space-y-3">
+                {roles.map((entry) => {
+                    const isBest = entry.role === bestRole;
+                    const isExpanded = entry.role === activeRole;
+                    const score = Math.min(
+                        100,
+                        Math.max(0, Math.round(entry.score))
+                    );
+
+                    return (
+                        <div
+                            key={entry.role}
+                            className={`rounded-2xl border p-5 ${
+                                isBest
+                                    ? "border-violet-500/40 bg-violet-500/10"
+                                    : "border-slate-800 bg-slate-800/50"
+                            }`}
+                        >
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setExpandedRole(
+                                        isExpanded ? null : entry.role
+                                    )
+                                }
+                                className="w-full text-left"
+                                aria-expanded={isExpanded}
+                            >
+                                <span className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                                    <span className="flex flex-wrap items-center gap-2.5">
+                                        <span className="text-lg font-semibold text-white">
+                                            {entry.role}
+                                        </span>
+                                        {isBest && (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/40 bg-violet-400/15 px-2.5 py-1 text-xs font-bold text-violet-200">
+                                                <BadgeCheck size={13} />
+                                                Best fit
+                                            </span>
+                                        )}
+                                    </span>
+                                    <span className="flex items-center gap-2">
+                                        <span className="font-mono text-2xl font-bold text-white">
+                                            {score}
+                                        </span>
+                                        <ChevronDown
+                                            size={20}
+                                            className={`text-slate-400 transition-transform duration-300 ${
+                                                isExpanded ? "rotate-180" : ""
+                                            }`}
+                                        />
+                                    </span>
+                                </span>
+
+                                <span className="block h-2 overflow-hidden rounded-full bg-slate-800">
+                                    <motion.span
+                                        initial={{ width: 0 }}
+                                        whileInView={{
+                                            width: `${score}%`,
+                                        }}
+                                        viewport={{ once: true }}
+                                        transition={{ duration: 0.8 }}
+                                        className={`block h-full rounded-full bg-gradient-to-r ${roleBarClass(score)}`}
+                                    />
+                                </span>
+                            </button>
+
+                            <AnimatePresence initial={false}>
+                                {isExpanded && (
+                                    <motion.div
+                                        initial={{ height: 0, opacity: 0 }}
+                                        animate={{
+                                            height: "auto",
+                                            opacity: 1,
+                                        }}
+                                        exit={{ height: 0, opacity: 0 }}
+                                        transition={{ duration: 0.3 }}
+                                        className="overflow-hidden"
+                                    >
+                                        <div className="mt-5 grid gap-5 md:grid-cols-2">
+                                            <RoleSkillChips
+                                                label="Matched evidence"
+                                                skills={entry.matched}
+                                                positive
+                                            />
+                                            <RoleSkillChips
+                                                label="Biggest gaps"
+                                                skills={entry.missing}
+                                                positive={false}
+                                            />
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+                    );
+                })}
+            </div>
+        </motion.div>
+    );
+};
+
+/* ------------------------------------------------------------------ */
 /* Timeline                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -526,10 +710,10 @@ const SpellingCard = ({ spellingIssues }) => {
 /* ------------------------------------------------------------------ */
 
 /*
- * The Phase B stack, in reading order: why the score is what it is,
- * which bullets to fix, strongest skills, timeline, spelling.
- * Renders nothing when the analysis carries none of these fields
- * (AI fallback / pre-Phase-B stored analyses).
+ * The explainability stack, in reading order: why the score is what
+ * it is, which bullets to fix, strongest skills, role fit, timeline,
+ * spelling. Renders nothing when the analysis carries none of these
+ * fields (AI fallback / older stored analyses).
  */
 const ExplainabilityPanel = ({ analysis }) => {
     if (!analysis) return null;
@@ -540,6 +724,8 @@ const ExplainabilityPanel = ({ analysis }) => {
         analysis.bulletAnalysis ||
         (Array.isArray(analysis.topSkills) &&
             analysis.topSkills.length > 0) ||
+        (Array.isArray(analysis.roleFit) &&
+            analysis.roleFit.length > 0) ||
         (analysis.timeline?.entries?.length > 0) ||
         (Array.isArray(analysis.spellingIssues) &&
             analysis.spellingIssues.length > 0);
@@ -551,6 +737,10 @@ const ExplainabilityPanel = ({ analysis }) => {
             <WhyThisScore analysis={analysis} />
             <BulletFeedback bulletAnalysis={analysis.bulletAnalysis} />
             <TopSkills topSkills={analysis.topSkills} />
+            <RoleFitCard
+                roleFit={analysis.roleFit}
+                bestFitRole={analysis.bestFitRole}
+            />
             <TimelineStrip timeline={analysis.timeline} />
             <SpellingCard spellingIssues={analysis.spellingIssues} />
         </>
