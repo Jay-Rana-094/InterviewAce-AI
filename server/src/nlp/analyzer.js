@@ -1568,7 +1568,8 @@ const buildSummary = (facts) => {
  *    vocabulary) rather than the square root Phase A shipped, which
  *    read a solid 0.28 overlap as 53.
  *
- * score = 55% coverage + 45% cosine. Coverage leads because named
+ * score = 65% coverage + 35% cosine (tuned 2026-12-16, see
+ * server/scripts/sara-tuning/RESULTS.md). Coverage leads because named
  * skills are what ATS filters check; cosine keeps the score honest
  * about overall fit. Calibration targets: a MERN resume vs a MERN
  * intern JD (missing only stretch skills) lands 68-80, a thin resume
@@ -1641,7 +1642,7 @@ const matchJobDescription = (foundSkills, resumeText, jobDescription) => {
      * near 0.02, so this still lands in single digits.
      */
     return {
-      score: clampScore(0.45 * cosineScore),
+      score: clampScore(0.35 * cosineScore),
       coverageScore: 0,
       cosineScore,
       semanticScore,
@@ -1694,7 +1695,10 @@ const matchJobDescription = (foundSkills, resumeText, jobDescription) => {
     a.name.localeCompare(b.name);
 
   return {
-    score: clampScore(0.55 * coverageScore + 0.45 * cosineScore),
+    /* Blend tuned 2026-12-16 via SARA/Lenz Bayesian optimization
+       (server/scripts/sara-tuning/RESULTS.md): coverage share 0.55 -> 0.65
+       improved held-out match separation 4.94 -> 5.64. */
+    score: clampScore(0.65 * coverageScore + 0.35 * cosineScore),
     coverageScore,
     cosineScore,
     semanticScore,
