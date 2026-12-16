@@ -1,0 +1,55 @@
+{
+ "lenz": "sara-lenz 0.1.0 (git c535f07), real Lenz CLI suggest/submit/observe",
+ "baseline": {
+  "coverage_share": 0.55,
+  "jd_separation_tune": 7.15,
+  "jd_separation_holdout": 4.94,
+  "ats_weights": [
+   0.25,
+   0.25,
+   0.2,
+   0.15,
+   0.15
+  ],
+  "ats_mae_tune": 27.27,
+  "ats_mae_holdout": 24.74,
+  "v5_ats": 80
+ },
+ "tuned": {
+  "coverage_share": 0.6966,
+  "jd_separation_tune": 8.19,
+  "jd_separation_holdout": 5.94,
+  "ats_weights_raw": [
+   0.35,
+   0.15,
+   0.3,
+   0.25,
+   0.05
+  ],
+  "ats_weights_normalised": [
+   0.318,
+   0.136,
+   0.273,
+   0.227,
+   0.045
+  ],
+  "ats_mae_tune": 25.79,
+  "ats_mae_holdout": 23.47,
+  "v5_ats": 82
+ },
+ "v5_components": {
+  "ats": 80,
+  "skills": 89,
+  "keywords": 72,
+  "format": 89,
+  "experience": 72,
+  "projects": 76
+ },
+ "samples": {
+  "jd_pairs_tune": "240 same + 240 random",
+  "jd_pairs_holdout": "120 + 120",
+  "ats_tune": 300,
+  "ats_holdout": 150,
+  "seed": 42
+ }
+}

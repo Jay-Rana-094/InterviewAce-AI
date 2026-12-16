@@ -1,0 +1,416 @@
+{
+ "jd_trials": [
+  {
+   "config": {
+    "coverage_share": 0.55
+   },
+   "jd_separation": 7.145833333333332,
+   "source": "baseline"
+  },
+  {
+   "config": {
+    "coverage_share": 0.4923317736014724
+   },
+   "jd_separation": 6.787499999999998,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.5779933983956431
+   },
+   "jd_separation": 7.345833333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.6202947628080441
+   },
+   "jd_separation": 7.629166666666666,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.6786714679500612
+   },
+   "jd_separation": 8.108333333333334,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.6966039870247289
+   },
+   "jd_separation": 8.19166666666667,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "coverage_share": 0.7
+   },
+   "jd_separation": 8.158333333333331,
+   "source": "lenz"
+  }
+ ],
+ "jd_incumbent": {
+  "trial_id": "trial_13",
+  "config": {
+   "coverage_share": 0.6966039870247289
+  },
+  "status": "observed",
+  "metrics": {
+   "jd_separation": 8.19166666666667
+  },
+  "failure_kind": null,
+  "suggested": false,
+  "acqf": null
+ },
+ "ats_trials": [
+  {
+   "config": {
+    "skills": 0.25,
+    "keywords": 0.25,
+    "format": 0.2,
+    "experience": 0.15,
+    "projects": 0.15
+   },
+   "ats_mae": 27.267033333333334,
+   "source": "baseline"
+  },
+  {
+   "config": {
+    "skills": 0.22983227372169493,
+    "keywords": 0.25219540931284423,
+    "format": 0.16440567504614592,
+    "experience": 0.1551591010764241,
+    "projects": 0.1450655234977603
+   },
+   "ats_mae": 27.3177,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.18619024045765398,
+    "keywords": 0.22229037769138812,
+    "format": 0.2145673528313637,
+    "experience": 0.07886398006230594,
+    "projects": 0.09419689979404211
+   },
+   "ats_mae": 27.368366666666667,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.2930684253573418,
+    "keywords": 0.30385963097214697,
+    "format": 0.11443977635353804,
+    "experience": 0.20719996821135284,
+    "projects": 0.20507048536092043
+   },
+   "ats_mae": 27.3637,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.26074740570038557,
+    "keywords": 0.23129240628331899,
+    "format": 0.19424673896282912,
+    "experience": 0.23464853204786779,
+    "projects": 0.22710818108171227
+   },
+   "ats_mae": 27.456366666666668,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.28150241298817424,
+    "keywords": 0.26180709986053347,
+    "format": 0.22660457529434389,
+    "experience": 0.1405832095815281,
+    "projects": 0.14894742807467287
+   },
+   "ats_mae": 27.177033333333334,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.3090171373721465,
+    "keywords": 0.27573031179704555,
+    "format": 0.24553025562747816,
+    "experience": 0.1282323369281593,
+    "projects": 0.14337121468778563
+   },
+   "ats_mae": 27.137033333333335,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.3242111912699694,
+    "keywords": 0.25064457348212593,
+    "format": 0.3,
+    "experience": 0.14233315730776713,
+    "projects": 0.09704050800292273
+   },
+   "ats_mae": 26.673033333333333,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.34995847816261794,
+    "keywords": 0.2410156628183333,
+    "format": 0.3,
+    "experience": 0.15973431032820815,
+    "projects": 0.08086313494544839
+   },
+   "ats_mae": 26.45703333333333,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.2185325618560779,
+    "format": 0.3,
+    "experience": 0.18874490400867358,
+    "projects": 0.05162967890695828
+   },
+   "ats_mae": 26.1737,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.17221463543398566,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.853033333333332,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.1,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.963566666666665,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.35,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 26.301033333333333,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  },
+  {
+   "config": {
+    "skills": 0.35,
+    "keywords": 0.15,
+    "format": 0.3,
+    "experience": 0.25,
+    "projects": 0.05
+   },
+   "ats_mae": 25.7897,
+   "source": "lenz"
+  }
+ ],
+ "ats_incumbent": {
+  "trial_id": "trial_11",
+  "config": {
+   "skills": 0.35,
+   "keywords": 0.15,
+   "format": 0.3,
+   "experience": 0.25,
+   "projects": 0.05
+  },
+  "status": "observed",
+  "metrics": {
+   "ats_mae": 25.7897
+  },
+  "failure_kind": null,
+  "suggested": false,
+  "acqf": null
+ }
+}
