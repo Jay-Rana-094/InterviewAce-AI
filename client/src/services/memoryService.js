@@ -19,7 +19,10 @@ const request = async (path, options = {}) => {
 
 export const getMemories = async (userId) => {
   const data = await request(`/${userId}`);
-  return data.memories || [];
+  return {
+    summary: data.summary || "",
+    memories: data.memories || [],
+  };
 };
 
 export const updateMemory = async (memoryId, userId, text) => {

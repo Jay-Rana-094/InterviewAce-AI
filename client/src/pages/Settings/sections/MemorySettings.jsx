@@ -5,7 +5,15 @@ import {
   updateMemory,
   deleteMemory,
 } from "@/services/memoryService";
-import { Brain, Pencil, Save, Trash2, X } from "lucide-react";
+import {
+  Brain,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
 
 const TYPE_LABELS = {
   "weak-topic": "Weak area",
@@ -34,6 +42,8 @@ const getUserId = () => {
 const MemorySettings = () => {
   const [loading, setLoading] = useState(true);
   const [memories, setMemories] = useState([]);
+  const [summary, setSummary] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState("");
   const [busyId, setBusyId] = useState(null);
@@ -51,7 +61,9 @@ const MemorySettings = () => {
     }
 
     try {
-      setMemories(await getMemories(userId));
+      const profile = await getMemories(userId);
+      setMemories(profile.memories);
+      setSummary(profile.summary);
     } catch (err) {
       console.error(err);
       setError("Could not load your memories.");
@@ -83,6 +95,7 @@ const MemorySettings = () => {
         )
       );
       setEditingId(null);
+      fetchMemories();
     } catch (err) {
       console.error(err);
       setError(err.message || "Failed to update memory.");
@@ -99,6 +112,7 @@ const MemorySettings = () => {
         prev.filter((item) => item.id !== memory.id)
       );
       if (editingId === memory.id) setEditingId(null);
+      fetchMemories();
     } catch (err) {
       console.error(err);
       setError(err.message || "Failed to delete memory.");
@@ -126,8 +140,34 @@ const MemorySettings = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {memories.map((memory) => (
+        <div className="space-y-4">
+          {summary && (
+            <div className="flex items-start gap-3 rounded-xl bg-slate-900 px-4 py-4">
+              <Brain
+                size={20}
+                className="mt-0.5 shrink-0 text-blue-400"
+              />
+              <p className="leading-relaxed text-slate-200">
+                {summary}
+              </p>
+            </div>
+          )}
+
+          <button
+            onClick={() => setExpanded((prev) => !prev)}
+            className="flex items-center gap-1 text-sm font-medium text-slate-400 hover:text-white"
+          >
+            {expanded ? (
+              <ChevronUp size={16} />
+            ) : (
+              <ChevronDown size={16} />
+            )}
+            See/edit individual memories ({memories.length})
+          </button>
+
+          {expanded && (
+            <div className="space-y-3">
+              {memories.map((memory) => (
             <div
               key={memory.id}
               className="rounded-xl bg-slate-900 px-4 py-3"
@@ -194,7 +234,9 @@ const MemorySettings = () => {
                 </div>
               </div>
             </div>
-          ))}
+              ))}
+            </div>
+          )}
         </div>
       )}
 

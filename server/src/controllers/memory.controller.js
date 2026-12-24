@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import UserMemory from "../models/UserMemory.js";
+import { buildParagraphSummary } from "../services/memory.service.js";
 
 /*
  * SaliMory memory management for Settings: list / edit / delete
@@ -50,6 +51,7 @@ export const listMemories = async (req, res) => {
 
         res.json({
             success: true,
+            summary: buildParagraphSummary(memories),
             memories: memories.map(shapeMemory),
         });
     } catch (error) {

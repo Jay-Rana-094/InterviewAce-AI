@@ -253,6 +253,123 @@ const TYPE_LABELS = {
     preference: "Preferences",
 };
 
+const joinList = (items) => {
+    if (items.length <= 1) return items[0] || "";
+    if (items.length === 2) return `${items[0]} and ${items[1]}`;
+    return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+};
+
+const asSentence = (text) => {
+    const trimmed = cleanText(text);
+    if (!trimmed) return "";
+    const capitalized =
+        trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+    return /[.!?]$/.test(capitalized)
+        ? capitalized
+        : `${capitalized}.`;
+};
+
+/*
+ * Human-readable profile paragraph for Settings, template-built
+ * from the stored facts (no AI call — same explainable rules as
+ * the critic). Returns "" when there is nothing remembered yet.
+ */
+export const buildParagraphSummary = (memories) => {
+    if (!Array.isArray(memories) || memories.length === 0) {
+        return "";
+    }
+
+    const byType = (type) =>
+        memories
+            .filter((memory) => memory.type === type)
+            .map((memory) => cleanText(memory.text))
+            .filter(Boolean);
+
+    const sentences = [];
+
+    for (const target of byType("target-role").slice(0, 2)) {
+        const fits = target.match(/^Resume fits (.+) roles best$/i);
+        const preparing = target.match(
+            /^Preparing for (.+) interviews$/i
+        );
+        if (fits) {
+            sentences.push(`You're targeting ${fits[1]} roles.`);
+        } else if (preparing) {
+            sentences.push(
+                `You're preparing for ${preparing[1]} interviews.`
+            );
+        } else {
+            sentences.push(asSentence(target));
+        }
+    }
+
+    const skillStrengths = [];
+    const otherStrengths = [];
+    for (const strength of byType("strength")) {
+        const match = strength.match(
+            /^Strongest resume skills:\s*(.+)$/i
+        );
+        if (match) {
+            skillStrengths.push(
+                ...match[1]
+                    .split(",")
+                    .map((skill) => skill.trim())
+                    .filter(Boolean)
+            );
+        } else {
+            otherStrengths.push(strength);
+        }
+    }
+    if (skillStrengths.length > 0) {
+        sentences.push(
+            `Your strongest skills are ${joinList(
+                [...new Set(skillStrengths)].slice(0, 6)
+            )}.`
+        );
+    }
+    for (const strength of otherStrengths.slice(0, 2)) {
+        sentences.push(asSentence(strength));
+    }
+
+    const missingSkills = byType("skill-gap").map((text) =>
+        text.replace(/^Resume is missing\s+/i, "")
+    );
+    if (missingSkills.length > 0) {
+        sentences.push(
+            `Your resume is currently missing ${joinList(
+                missingSkills.slice(0, 6)
+            )}.`
+        );
+    }
+
+    for (const gap of byType("resume-gap").slice(0, 3)) {
+        sentences.push(asSentence(gap));
+    }
+
+    const weakTopics = byType("weak-topic");
+    if (weakTopics.length > 0) {
+        sentences.push(
+            `Areas to keep working on: ${weakTopics
+                .slice(0, 4)
+                .map((text) =>
+                    text.charAt(0).toLowerCase() + text.slice(1)
+                )
+                .join("; ")}.`
+        );
+    }
+
+    for (const preference of byType("preference").slice(0, 2)) {
+        sentences.push(asSentence(preference));
+    }
+
+    if (sentences.length === 0) return "";
+
+    sentences.push(
+        "InterviewAce will keep these in mind and personalise your next session around them."
+    );
+    return sentences.join(" ");
+};
+
 /*
  * Short plain-text profile for prompt injection. Most salient,
  * most repeated, freshest facts first; capped so the prompt
