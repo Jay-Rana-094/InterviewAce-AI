@@ -1,5 +1,6 @@
 import AvatarSettings from "./sections/AvatarSettings";
 import AccountSettings from "./sections/AccountSettings";
+import MemorySettings from "./sections/MemorySettings";
 // import ThemeSettings from "./sections/ThemeSettings";
 
 const SettingsPage = () => {
@@ -19,6 +20,8 @@ const SettingsPage = () => {
       <AvatarSettings />
 
       <AccountSettings />
+
+      <MemorySettings />
 
       {/* <ThemeSettings /> */}
 

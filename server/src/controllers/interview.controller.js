@@ -12,6 +12,10 @@ import {
   generateInterviewQuestions,
   evaluateInterview,
 } from "../services/ai.service.js";
+import {
+  getProfileSummary,
+  rememberInterview,
+} from "../services/memory.service.js";
 
 /* ---------------- CREATE INTERVIEW ---------------- */
 
@@ -40,6 +44,9 @@ export const createInterview = async (req, res) => {
         score: 0,
       }));
     } else {
+      /* SaliMory utilizer: personalize from past sessions. */
+      const memoryContext = await getProfileSummary(userId);
+
       const aiQuestions = await generateInterviewQuestions({
         company,
         role,
@@ -47,6 +54,7 @@ export const createInterview = async (req, res) => {
         difficulty,
         type,
         questionCount,
+        memoryContext,
       });
 
       let parsedQuestions;
@@ -471,7 +479,14 @@ export const evaluateInterviewController = async (req, res) => {
       });
     }
 
-    const evaluation = await evaluateInterview(interview);
+    /* SaliMory utilizer: judge progress against past sessions. */
+    const memoryContext = await getProfileSummary(
+      String(interview.user)
+    );
+    const evaluation = await evaluateInterview(
+      interview,
+      memoryContext
+    );
 
     interview.overallScore = evaluation.overallScore;
     interview.communication = evaluation.communication;
@@ -497,6 +512,10 @@ export const evaluateInterviewController = async (req, res) => {
     interview.lastActivityAt = interview.completedAt;
 
     await interview.save();
+
+    /* SaliMory critic + booster: remember salient facts.
+       Best-effort — never blocks the evaluation response. */
+    await rememberInterview(interview, evaluation);
 
     res.json({
       success: true,

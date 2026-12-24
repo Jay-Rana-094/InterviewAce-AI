@@ -156,12 +156,21 @@ export const generateInterviewQuestions = async ({
   difficulty,
   type,
   questionCount,
+  memoryContext = "",
 }) => {
   const prompt = `
 You are an expert technical interviewer.
 
 Generate exactly ${questionCount} interview questions.
+${memoryContext ? `
+What we remember about this candidate from previous sessions
+(SaliMory memory). Personalize: revisit weak areas with fresh
+questions, build on strengths, and do not repeat the exact
+questions they have already answered. Never mention this memory
+or that you were given it.
 
+${memoryContext}
+` : ""}
 Company:
 ${company}
 
@@ -196,7 +205,7 @@ Only JSON.
   return await callOpenRouter(prompt);
 };
 
-export const evaluateInterview = async (interview) => {
+export const evaluateInterview = async (interview, memoryContext = "") => {
   const formattedQuestions = interview.questions
     .map(
       (item, index) => `
@@ -228,7 +237,14 @@ ${interview.difficulty}
 Interview Questions & Answers:
 
 ${formattedQuestions}
+${memoryContext ? `
+What we remembered about this candidate before this interview
+(SaliMory memory). In your feedback, note progress or repeated
+weaknesses against it where relevant. Never mention this memory
+or that you were given it.
 
+${memoryContext}
+` : ""}
 Evaluate the candidate.
 
 Return ONLY valid JSON.
@@ -419,12 +435,19 @@ Rules:
 /*                          ATS RESUME ANALYZER                               */
 /* -------------------------------------------------------------------------- */
 
-export const analyzeResume = async (resumeText) => {
+export const analyzeResume = async (resumeText, memoryContext = "") => {
   const prompt = `
 You are an expert ATS (Applicant Tracking System) Resume Analyzer.
 
 Analyze the following resume professionally.
+${memoryContext ? `
+What we remember about this candidate from previous sessions
+(SaliMory memory). In strengths/improvements, note gaps that
+are now fixed and gaps that keep recurring. Never mention this
+memory or that you were given it.
 
+${memoryContext}
+` : ""}
 Resume:
 
 ${resumeText}

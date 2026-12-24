@@ -18,6 +18,7 @@ import profileRoutes from "./routes/profile.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
 import companiesRoutes from "./routes/companies.routes.js";
 import remindersRoutes from "./routes/reminders.routes.js";
+import memoryRoutes from "./routes/memory.routes.js";
 
 const app = express();
 
@@ -67,6 +68,8 @@ app.use("/api/upload", uploadRoutes);
 app.use("/api/companies", companiesRoutes);
 
 app.use("/api/reminders", remindersRoutes);
+
+app.use("/api/memory", memoryRoutes);
 
 app.use(
   "/api/company-analytics",

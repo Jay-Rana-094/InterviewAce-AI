@@ -24,6 +24,10 @@ import {
 } from "../utils/coverLetter.js";
 import { analyzeResumeLocal } from "../nlp/index.js";
 import {
+  getProfileSummary,
+  rememberResumeAnalysis,
+} from "../services/memory.service.js";
+import {
   ATS_BENCHMARK,
   benchmarkPercentile,
   livePercentile,
@@ -67,7 +71,11 @@ const extractResumeText = async (file) => {
  * label it honestly. Both paths return the same shape; fields only the
  * local engine produces are null on the fallback path.
  */
-const runAnalysis = async (resumeText, jobDescription = "") => {
+const runAnalysis = async (
+  resumeText,
+  jobDescription = "",
+  userId = ""
+) => {
   try {
     return analyzeResumeLocal(resumeText, jobDescription);
   } catch (localError) {
@@ -76,7 +84,13 @@ const runAnalysis = async (resumeText, jobDescription = "") => {
       localError.message
     );
 
-    const aiAnalysis = await analyzeResume(resumeText);
+    /* SaliMory utilizer on the AI-fallback path only; the
+       own-NLP engine stays memory-free and deterministic. */
+    const memoryContext = await getProfileSummary(userId);
+    const aiAnalysis = await analyzeResume(
+      resumeText,
+      memoryContext
+    );
 
     return {
       ...aiAnalysis,
@@ -327,7 +341,8 @@ export const uploadResume = async (req, res) => {
     // jobDescription in the form data adds a JD match score.
     const analysis = await runAnalysis(
       resumeText,
-      req.body.jobDescription || ""
+      req.body.jobDescription || "",
+      req.body.userId || ""
     );
 
     // Remove old resume if exists
@@ -367,6 +382,10 @@ export const uploadResume = async (req, res) => {
     });
 
     await attachPercentile(resume, analysis);
+
+    /* SaliMory critic + booster: remember recurring gaps.
+       Best-effort — never blocks the upload response. */
+    await rememberResumeAnalysis(req.body.userId, analysis);
 
     res.json({
       success: true,
@@ -531,7 +550,11 @@ export const matchJobDescription = async (req, res) => {
       path: resume.filePath,
     });
 
-    const analysis = await runAnalysis(resumeText, jobDescription);
+    const analysis = await runAnalysis(
+      resumeText,
+      jobDescription,
+      userId
+    );
 
     Object.assign(resume, analysisFields(analysis));
     /*
@@ -554,6 +577,9 @@ export const matchJobDescription = async (req, res) => {
     }
     await resume.save();
     await attachPercentile(resume, analysis);
+
+    /* SaliMory critic + booster (best-effort). */
+    await rememberResumeAnalysis(userId, analysis);
 
     res.json({
       success: true,
