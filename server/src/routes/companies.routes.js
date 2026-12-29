@@ -1,8 +1,18 @@
 import express from "express";
 import { getCompanyPacks } from "../controllers/companyPacks.controller.js";
+import {
+  requireAuth,
+  requireOwnUserParam,
+} from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
-router.get("/packs/:userId", getCompanyPacks);
+router.use(requireAuth);
+
+router.get(
+  "/packs/:userId",
+  requireOwnUserParam,
+  getCompanyPacks
+);
 
 export default router;

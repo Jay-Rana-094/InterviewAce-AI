@@ -1,5 +1,7 @@
+import { authFetch } from "../api/http.js";
+
 export const getTopicMastery = async (userId) => {
-  const response = await fetch(
+  const response = await authFetch(
 `${import.meta.env.VITE_API_URL}/analytics/topic-mastery/${userId}`  );
 
   if (!response.ok) {
@@ -10,7 +12,7 @@ export const getTopicMastery = async (userId) => {
 };
 
 export const getDashboardStats = async (userId) => {
-  const response = await fetch(
+  const response = await authFetch(
 `${import.meta.env.VITE_API_URL}/analytics/dashboard-stats/${userId}`  );
 
   if (!response.ok) {

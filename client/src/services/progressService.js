@@ -1,7 +1,9 @@
+import { authFetch } from "../api/http.js";
+
 export const saveProgress = async (problem) => {
   const user = JSON.parse(localStorage.getItem("user"));
 console.log(user);
-  const response = await fetch(
+  const response = await authFetch(
 `${import.meta.env.VITE_API_URL}/progress/save`,    {
       method: "POST",
       headers: {

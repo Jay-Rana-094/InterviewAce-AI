@@ -1,5 +1,7 @@
+import { authFetch } from "../api/http.js";
+
 export const generateResumePrep = async (userId) => {
-  const response = await fetch(
+  const response = await authFetch(
     `${import.meta.env.VITE_API_URL}/resume/interview-prep`,
     {
       method: "POST",

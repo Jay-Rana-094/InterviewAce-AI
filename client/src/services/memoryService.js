@@ -1,9 +1,11 @@
+import { authFetch } from "../api/http.js";
+
 const BASE = `${import.meta.env.VITE_API_URL}/memory`;
 
 /* SaliMory per-user memories, managed from Settings. */
 
 const request = async (path, options = {}) => {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await authFetch(`${BASE}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });

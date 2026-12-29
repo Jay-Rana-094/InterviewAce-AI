@@ -1,3 +1,5 @@
+import { authFetch } from "../api/http.js";
+
 const BASE = import.meta.env.VITE_API_URL;
 
 // Reads a response as JSON, but never throws the raw parser
@@ -24,7 +26,7 @@ export const generateStudyPlan = async (
   interviewDate,
   focusSkills = []
 ) => {
-  const response = await fetch(`${BASE}/study-plan/generate`, {
+  const response = await authFetch(`${BASE}/study-plan/generate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -48,7 +50,7 @@ export const generateStudyPlan = async (
 };
 
 export const getStudyPlan = async (userId) => {
-  const response = await fetch(`${BASE}/study-plan/${userId}`);
+  const response = await authFetch(`${BASE}/study-plan/${userId}`);
 
   const data = await readJson(response);
 
@@ -60,7 +62,7 @@ export const getStudyPlan = async (userId) => {
 };
 
 export const togglePlanDay = async (planId, dayIndex, completed) => {
-  const response = await fetch(
+  const response = await authFetch(
     `${BASE}/study-plan/${planId}/day/${dayIndex}`,
     {
       method: "PATCH",

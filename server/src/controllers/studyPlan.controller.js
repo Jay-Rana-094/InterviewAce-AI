@@ -294,7 +294,7 @@ export const toggleDay = async (req, res) => {
 
     const plan = await StudyPlan.findById(planId);
 
-    if (!plan) {
+    if (!plan || String(plan.user) !== req.userId) {
       return res.status(404).json({
         success: false,
         message: "Study plan not found.",

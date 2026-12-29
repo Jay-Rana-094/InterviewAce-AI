@@ -1,6 +1,10 @@
 import express from "express";
 
 import upload from "../middleware/upload.middleware.js";
+import {
+  requireAuth,
+  requireOwnUserParam,
+} from "../middleware/auth.middleware.js";
 
 import {
   uploadResume,
@@ -19,6 +23,8 @@ import {
 
 const router = express.Router();
 
+router.use(requireAuth);
+
 /*
 POST
 /api/resume/upload
@@ -36,6 +42,7 @@ Previous analyzed versions + current point for the version graph.
 */
 router.get(
   "/history/:userId",
+  requireOwnUserParam,
   getResumeHistory
 );
 
@@ -49,6 +56,7 @@ legacy DELETE /:filename.
 */
 router.get(
   "/current/:userId",
+  requireOwnUserParam,
   getCurrentResume
 );
 
@@ -64,6 +72,7 @@ router.post(
 
 router.get(
   "/jds/:userId",
+  requireOwnUserParam,
   listSavedJDs
 );
 

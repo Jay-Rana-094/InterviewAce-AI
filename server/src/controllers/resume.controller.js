@@ -342,12 +342,12 @@ export const uploadResume = async (req, res) => {
     const analysis = await runAnalysis(
       resumeText,
       req.body.jobDescription || "",
-      req.body.userId || ""
+      req.userId
     );
 
     // Remove old resume if exists
     const existingResume = await Resume.findOne({
-      user: req.body.userId,
+      user: req.userId,
     });
 
     if (existingResume) {
@@ -366,7 +366,7 @@ export const uploadResume = async (req, res) => {
 
     // Save new resume
     const resume = await Resume.create({
-      user: req.body.userId,
+      user: req.userId,
 
       originalName: req.file.originalname,
 
@@ -385,7 +385,7 @@ export const uploadResume = async (req, res) => {
 
     /* SaliMory critic + booster: remember recurring gaps.
        Best-effort — never blocks the upload response. */
-    await rememberResumeAnalysis(req.body.userId, analysis);
+    await rememberResumeAnalysis(req.userId, analysis);
 
     res.json({
       success: true,
@@ -411,6 +411,7 @@ export const deleteResume = async (req, res) => {
 
     const resume = await Resume.findOne({
       filename,
+      user: req.userId,
     });
 
     if (resume) {

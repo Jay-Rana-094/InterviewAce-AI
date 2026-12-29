@@ -1,10 +1,12 @@
+import { authFetch } from "../api/http.js";
+
 const BASE = `${import.meta.env.VITE_API_URL}/upload`;
 export const uploadAvatar = async (userId, file) => {
   const formData = new FormData();
 
   formData.append("avatar", file);
 
-  const res = await fetch(`${BASE}/avatar/${userId}`, {
+  const res = await authFetch(`${BASE}/avatar/${userId}`, {
     method: "POST",
     body: formData,
   });
@@ -17,7 +19,7 @@ export const uploadAvatar = async (userId, file) => {
 };
 
 export const deleteAvatar = async (userId) => {
-  const res = await fetch(`${BASE}/avatar/${userId}`, {
+  const res = await authFetch(`${BASE}/avatar/${userId}`, {
     method: "DELETE",
   });
 

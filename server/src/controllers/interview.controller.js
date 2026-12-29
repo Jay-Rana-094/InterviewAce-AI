@@ -173,7 +173,7 @@ const loadOwnedInterview = async (id, userId) => {
 
   const interview = await Interview.findById(id);
   if (!interview) return null;
-  if (userId && String(interview.user) !== String(userId)) {
+  if (String(interview.user) !== String(userId)) {
     return null;
   }
   return interview;
@@ -346,7 +346,10 @@ export const abandonInterview = async (req, res) => {
 
 export const getInterview = async (req, res) => {
   try {
-    const interview = await Interview.findById(req.params.id);
+    const interview = await loadOwnedInterview(
+      req.params.id,
+      req.userId
+    );
 
     if (!interview) {
       return res.status(404).json({
@@ -445,7 +448,10 @@ export const saveAnswer = async (req, res) => {
 
 export const evaluateInterviewController = async (req, res) => {
   try {
-    const interview = await Interview.findById(req.params.id);
+    const interview = await loadOwnedInterview(
+      req.params.id,
+      req.userId
+    );
 
     if (!interview) {
       return res.status(404).json({

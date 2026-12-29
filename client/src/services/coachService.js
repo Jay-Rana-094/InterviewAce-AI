@@ -1,5 +1,7 @@
+import { authFetch } from "../api/http.js";
+
 export const sendCoachMessage = async (userId, message) => {
-  const response = await fetch(
+  const response = await authFetch(
     `${import.meta.env.VITE_API_URL}/coach/chat`,
     {
       method: "POST",
@@ -18,7 +20,7 @@ export const sendCoachMessage = async (userId, message) => {
 };
 
 export const getCoachHistory = async (userId) => {
-  const response = await fetch(
+  const response = await authFetch(
     `${import.meta.env.VITE_API_URL}/coach/history/${userId}`
   );
 
@@ -30,7 +32,7 @@ export const getCoachHistory = async (userId) => {
 };
 
 export const clearCoachHistory = async (userId) => {
-  const response = await fetch(
+  const response = await authFetch(
     `${import.meta.env.VITE_API_URL}/coach/history/${userId}`,
     { method: "DELETE" }
   );

@@ -1,8 +1,7 @@
-import axios from "axios";
+import API from "../api/axios.js";
 
 export const getCompanyAnalytics = async (userId) => {
-  const res = await axios.get(
-`${import.meta.env.VITE_API_URL}/company-analytics/${userId}`  );
+  const res = await API.get(`/company-analytics/${userId}`);
 
   return res.data;
 };

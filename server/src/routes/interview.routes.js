@@ -9,13 +9,23 @@ import {
   abandonInterview,
   evaluateInterviewController,
 } from "../controllers/interview.controller.js";
+import {
+  requireAuth,
+  requireOwnUserParam,
+} from "../middleware/auth.middleware.js";
 
 const router = express.Router();
+
+router.use(requireAuth);
 
 router.post("/create", createInterview);
 
 // Declared before /:id so "active" is never treated as an id.
-router.get("/active/:userId", getActiveInterview);
+router.get(
+  "/active/:userId",
+  requireOwnUserParam,
+  getActiveInterview
+);
 
 router.get("/:id", getInterview);
 

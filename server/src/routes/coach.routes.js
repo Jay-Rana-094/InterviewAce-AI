@@ -4,13 +4,27 @@ import {
   getHistory,
   clearHistory,
 } from "../controllers/coach.controller.js";
+import {
+  requireAuth,
+  requireOwnUserParam,
+} from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
+router.use(requireAuth);
+
 router.post("/chat", coachChat);
 
-router.get("/history/:userId", getHistory);
+router.get(
+  "/history/:userId",
+  requireOwnUserParam,
+  getHistory
+);
 
-router.delete("/history/:userId", clearHistory);
+router.delete(
+  "/history/:userId",
+  requireOwnUserParam,
+  clearHistory
+);
 
 export default router;

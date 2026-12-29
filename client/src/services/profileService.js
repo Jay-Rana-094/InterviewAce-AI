@@ -1,22 +1,24 @@
+import { authFetch } from "../api/http.js";
+
 import { API_BASE } from "@/config/api";
 
 
 const BASE = `${import.meta.env.VITE_API_URL}/profile`;
 
 export const getRecentActivity = async (userId) => {
-  const res = await fetch(`${BASE}/activity/${userId}`);
+  const res = await authFetch(`${BASE}/activity/${userId}`);
 
   return res.json();
 };
 
 export const getProfile = async (userId) => {
-  const res = await fetch(`${BASE}/${userId}`);
+  const res = await authFetch(`${BASE}/${userId}`);
 
   return res.json();
 };
 
 export const updateProfile = async (userId, data) => {
-  const res = await fetch(`${BASE}/${userId}`, {
+  const res = await authFetch(`${BASE}/${userId}`, {
     method: "PUT",
 
     headers: {
@@ -33,7 +35,7 @@ export const updateProfile = async (userId, data) => {
 // Errors carry the server's message (400 validation, 409 taken)
 // so the UI can toast it verbatim.
 const postProfile = async (path, body) => {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await authFetch(`${BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
