@@ -18,8 +18,6 @@ export const googleLogin = async (req, res) => {
         message: "Google credential missing",
       });
     }
-console.log("========== GOOGLE LOGIN ==========");
-console.log("Credential received:", credential ? "YES" : "NO");
     const ticket = await client.verifyIdToken({
       idToken: credential,
       audience: process.env.GOOGLE_CLIENT_ID,

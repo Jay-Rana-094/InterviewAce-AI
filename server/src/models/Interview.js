@@ -158,4 +158,12 @@ const interviewSchema = new mongoose.Schema(
   }
 );
 
+/*
+ * Every analytics/report/coach/reminders query filters
+ * { user, status: "completed" } (Ponytail audit #8) — index
+ * that pair so dashboard mounts stop collection-scanning as
+ * interview history grows.
+ */
+interviewSchema.index({ user: 1, status: 1 });
+
 export default mongoose.model("Interview", interviewSchema);

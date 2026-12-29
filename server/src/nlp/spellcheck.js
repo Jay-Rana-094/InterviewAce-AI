@@ -448,7 +448,22 @@ export const checkSpelling = (text, extraWhitelist = []) => {
         existing.count += 1;
         continue;
       }
-      const suggestion = suggestCorrection(part, index, maxDistance);
+      const suggestion = suggestCorrection(
+        part,
+        index,
+        /*
+         * Distance-2 gating (2026-12-29): two edits from a known
+         * word is weak evidence for a SHORT token — valid words
+         * the wordlist lacks sit there constantly ("micro" ->
+         * "minor", "scroll" -> "scold" flagged live). Short
+         * tokens need a one-edit neighbour to flag; distance 2
+         * is only trusted on long words (>= 9), where two edits
+         * is a small fraction of the word and jargon rarely
+         * lands that close to common vocabulary. Known
+         * misspellings above flag regardless of distance.
+         */
+        part.length >= 9 ? maxDistance : 1
+      );
       if (suggestion) {
         flagged.set(part, {
           word: part,

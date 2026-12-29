@@ -596,6 +596,82 @@ tech mastery recur streak sigma alpha beta gamma delta epsilon zeta eta theta io
 cohort blog demo concurrent generator coursework mentorship leadership ownership fellowship hackathon uptime downtime latency throughput bandwidth backlog standup standups kanban onboarding cgpa sgpa gpa btech mtech fresher freshers stipend skillset techstack frontend backend fullstack codebase workflow roadmap dashboard endpoint middleware runtime realtime localhost scalability reliability availability maintainability readability usability observability extensibility onsite offsite wfh payroll
 `;
 
+/*
+ * Calibration additions (2026-12-29, Ponytail Batch B): live false
+ * positives "micro -> minor", "rack -> race", "scroll -> scold" —
+ * ordinary English/tech words the lists above simply lacked (rack
+ * was HIGH confidence, so it also cost format points). The rest are
+ * the same class: common resume/tech vocabulary and everyday words
+ * a ~4k list misses, verified by running a tech-resume paragraph
+ * through checkSpelling and adding every valid word it flagged.
+ */
+const WORDS_MISSING_6 = `
+micro rack scroll refactor indexing querying pagination accordion modal tooltip sidebar
+navbar breadcrumb carousel toggle slider checkbox textarea placeholder validator sanitizer
+encoder decoder serializer deserializer parser interpreter scheduler handshake certificate
+csrf xss injection throttling debouncing virtualization bundling transpiling linting
+linter scaffolding bootstrapping provisioning alerting tracing visualization dropdown
+ingress egress namespace namespaces pod pods cluster clusters replica replicas shard
+shards partition partitions constraint constraints seeder seeders fixture fixtures mock
+mocks stub stubs assertion assertions regression regressions flamegraph heapdump
+profiling sortable filterable searchable clickable draggable resizable collapsible
+expandable scrollable hoverable focusable editable deletable downloadable uploadable
+printable shareable embeddable customizable configurable extensible pluggable modular
+granular realtime offline online async sync frontend backend fullstack codebase
+workflow dashboard analytics deployment scalable latency throughput debugging caching
+authentication authorization middleware endpoint payload webhook onboarding mentorship
+internship coursework semester syllabus curriculum pedagogy extracurricular cocurricular
+hackathon bootcamp capstone viva dissertation thesis coursework transcript marksheet
+grade grades grading graded grader graders rubric rubrics percentile percentiles
+quartile quartiles median medians variance variances deviation deviations covariance
+correlation correlations regression regressions classifier classifiers clustering
+embeddings tokenization tokenizer stemmer stemmers lemmatizer lemmatizers stopwords
+ngram ngrams bigram bigrams trigram trigrams perplexity hyperparameters overfitting
+underfitting regularization dropout epoch epochs gradient gradients optimizer optimizers
+backpropagation feedforward convolutional recurrent transformer transformers attention
+finetuning pretraining inference inferences quantization pruning distillation augmentation
+augmentations annotation annotations dataset datasets benchmark benchmarks leaderboard
+ablation ablations testset trainset devset validation validations evaluator evaluators
+scorer scorers rubric rubrics feedback feedbacks critique critiques reviewer reviewers
+mentor mentors mentee mentees menteeship sponsorship sponsors sponsor sponsored
+fellowship fellowships scholarship scholarships stipend stipends tuition tuitions
+hostel hostels dormitory dormitories canteen canteens library libraries laboratory
+laboratories workshop workshops seminar seminars symposium symposiums conference
+conferences webinar webinars meetup meetups summit summits expo expos fair fairs
+placement placements recruiter recruiters shortlist shortlisted shortlisting offer
+offers joining joinings onboarding offboarding probation probations appraisal appraisals
+increment increments promotion promotions designation designations hierarchy hierarchies
+stakeholder stakeholders deliverable deliverables milestone milestones deadline deadlines
+roadmap roadmaps backlog backlogs sprint sprints standup standups retrospective
+retrospectives kanban scrum agile waterfall devops gitops mlops dataops secops
+finops platform platforms infrastructure infrastructures architecture architectures
+microservice microservices monolith monoliths serverless containerization orchestration
+provisioning autoscaling loadbalancer loadbalancing sharding replication partitioning
+denormalization normalization normalisation concurrency parallelism asynchronous
+synchronous callback callbacks closure closures inheritance polymorphism encapsulation
+abstraction superclass subclass constructor constructors destructor destructors getter
+getters setter setters decorator decorators boilerplate scaffolding refactoring
+monorepo monorepos submodule submodules bundler bundlers transpiler transpilers
+polyfill polyfills minification hydration rendering rerendering rerenders mount
+mounts unmount unmounts lifecycle lifecycles hook hooks stateful stateless props
+prop drilling context contexts reducer reducers dispatch dispatches selector selectors
+memoization memoised memoized virtualized virtualised paginated paginates sorted
+sorts sorting filtered filtering searched searching uploaded uploading downloaded
+downloading streamed streaming rendered rendering bundled bundling compiled compiling
+deployed deploying shipped shipping launched launching released releasing versioned
+versioning changelog changelogs rollback rollbacks hotfix hotfixes patch patches
+patched patching upgrade upgrades upgraded upgrading downgrade downgrades migrated
+migrating migration migrations seeded seeding fixtures mocked mocking stubbed stubbing
+asserted asserting tested testing untested retested benchmarked benchmarking profiled
+debugged traced tracing logged logging monitored monitoring alerted alerting notified
+notifying emailed emailing messaged messaging chatted chatting called calling phoned
+phoning visited visiting toured touring travelled traveled travelling traveling
+commuted commuting relocated relocating shifted shifting moved moving settled settling
+prevent prevention reload reloading sql nosql html css json xml yaml toml ini cfg env
+dotenv gitignore readme changelog licence license licenses licensed licensing
+fallback fallbacks rollback rollbacks setup setups login logins logout signin signup
+`;
+
 export const COMMON_WORDS = [
   WORDS_FUNCTION_AND_VERBS,
   WORDS_NOUNS,
@@ -606,6 +682,7 @@ export const COMMON_WORDS = [
   WORDS_MISSING_3,
   WORDS_MISSING_4,
   WORDS_MISSING_5,
+  WORDS_MISSING_6,
 ]
   .join(" ")
   .trim()

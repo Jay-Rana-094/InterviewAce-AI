@@ -54,18 +54,25 @@ export const createInterview = async (req, res) => {
     // Resume-based interviews pass their own questions (built from
     // the resume). Use them as-is and skip AI generation.
     if (Array.isArray(providedQuestions) && providedQuestions.length > 0) {
-      questions = providedQuestions.slice(0, 20).map((item) => ({
-        question: String(
-          typeof item === "string" ? item : item.question || ""
-        ).slice(0, 1000),
-        answer: "",
-        feedback: "",
-        score: 0,
-      }));
+      questions = providedQuestions
+        .slice(0, 20)
+        .map((item) => ({
+          question: String(
+            typeof item === "string" ? item : item?.question || ""
+          )
+            .trim()
+            .slice(0, 1000),
+          answer: "",
+          feedback: "",
+          score: 0,
+        }))
+        .filter((item) => item.question);
     } else {
       /* SaliMory utilizer: personalize from past sessions. */
       const memoryContext = await getProfileSummary(userId);
 
+      /* Service returns validated question strings (audit #7);
+         malformed model output throws there, not here. */
       const aiQuestions = await generateInterviewQuestions({
         company: capText(company),
         role: capText(role),
@@ -76,28 +83,12 @@ export const createInterview = async (req, res) => {
         memoryContext,
       });
 
-      let parsedQuestions;
-
-      try {
-        parsedQuestions = JSON.parse(aiQuestions);
-      } catch (error) {
-        return res.status(500).json({
-          success: false,
-          message: "AI returned invalid JSON.",
-        });
-      }
-
-      questions = (Array.isArray(parsedQuestions)
-        ? parsedQuestions
-        : []
-      )
-        .slice(0, questionCount)
-        .map((item) => ({
-          question: String(item.question || "").slice(0, 1000),
-          answer: "",
-          feedback: "",
-          score: 0,
-        }));
+      questions = aiQuestions.map((question) => ({
+        question,
+        answer: "",
+        feedback: "",
+        score: 0,
+      }));
     }
 
     // One resumable interview at a time. Starting a new one is

@@ -2,14 +2,14 @@ import fs from "fs";
 import path from "path";
 import { exec } from "child_process";
 import { promisify } from "util";
-import { v4 as uuid } from "uuid";
+import { randomUUID } from "crypto";
 
 const execute = promisify(exec);
 
 const TEMP_DIR = path.join(process.cwd(), "src", "temp");
 
 export const executeCPP = async (code) => {
-  const id = uuid();
+  const id = randomUUID();
 
   const cppPath = path.join(
     TEMP_DIR,
@@ -40,7 +40,7 @@ export const executeCPP = async (code) => {
 export const executePython = async (
   code
 ) => {
-  const id = uuid();
+  const id = randomUUID();
 
   const filePath = path.join(
     TEMP_DIR,
@@ -62,7 +62,7 @@ export const executePython = async (
 export const executeJS = async (
   code
 ) => {
-  const id = uuid();
+  const id = randomUUID();
 
   const filePath = path.join(
     TEMP_DIR,

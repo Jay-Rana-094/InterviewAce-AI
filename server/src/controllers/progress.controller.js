@@ -1,8 +1,6 @@
 import UserProgress from "../models/userProgress.model.js";
 
 export const saveSolvedProblem = async (req, res) => {
-      console.log("Incoming Body:", req.body);
-
   try {
     const {
       userId,

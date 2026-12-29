@@ -32,7 +32,8 @@ const EXPIRY_DAYS = {
     preference: 365,
 };
 
-const expiryFor = (type) =>
+/* Exported for unit tests (dedupe key + expiry policy). */
+export const expiryFor = (type) =>
     new Date(Date.now() + (EXPIRY_DAYS[type] || 90) * DAY_MS);
 
 const cleanText = (value, maxLength = 500) =>
@@ -40,7 +41,7 @@ const cleanText = (value, maxLength = 500) =>
         ? value.replace(/\s+/g, " ").trim().slice(0, maxLength)
         : "";
 
-const normalizeKey = (type, text) =>
+export const normalizeKey = (type, text) =>
     `${type}:${cleanText(text, 280).toLowerCase()}`;
 
 const isValidUserId = (userId) =>

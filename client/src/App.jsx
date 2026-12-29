@@ -1,31 +1,38 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
-import DashboardHome from "@/features/dashboard/DashboardHome";
-import InterviewSetup from "@/features/interview/pages/InterviewSetup";
-import InterviewSession from "@/features/interview/pages/InterviewSession";
+/*
+ * Route-level code splitting (Ponytail audit #9): login/register
+ * stay eager so first paint is light; every app page (Monaco,
+ * Recharts, jsPDF and friends ride along with them) loads on
+ * first navigation instead of in the initial bundle.
+ */
+const DashboardHome = lazy(() => import("@/features/dashboard/DashboardHome"));
+const InterviewSetup = lazy(() => import("@/features/interview/pages/InterviewSetup"));
+const InterviewSession = lazy(() => import("@/features/interview/pages/InterviewSession"));
 import ProtectedRoute from "@/routes/ProtectedRoute";
 import AppLayout from "@/pages/AppLayout";
 import { useAuth } from "@/context/AuthContext";
-import DSAPractice from "@/pages/dsa/DSAPractice";
-import CodingWorkspace from "@/features/dsa/workspace/CodingWorkspace";
-import TopicPage from "@/pages/dsa/TopicPage";
-import CompaniesPage from "@/features/companies/pages/CompaniesPage";
-import CompanyProblems from "@/features/companies/pages/CompanyProblems";
-import CompanyPacksPage from "@/features/companies/pages/CompanyPacksPage";
-import PublicProfilePage from "@/features/profile/pages/PublicProfilePage";
-import AnalyticsPage from "@/features/analytics/pages/AnalyticsPage";
-import HRQuestionsPage from "@/features/hr/pages/HRQuestionsPage";
-import ResumeInterviewPage from "@/features/resume-interview/pages/ResumeInterviewPage";
-import StudyPlanPage from "@/features/study-plan/pages/StudyPlanPage";
-import ReportsPage from "@/features/reports/pages/ReportsPage";
-import ProfilePage from "@/features/profile/pages/ProfilePage";
-import SettingsPage from "@/pages/Settings/SettingsPage";
-import CommandPalette from "@/components/CommandPalette";
+const DSAPractice = lazy(() => import("@/pages/dsa/DSAPractice"));
+const CodingWorkspace = lazy(() => import("@/features/dsa/workspace/CodingWorkspace"));
+const TopicPage = lazy(() => import("@/pages/dsa/TopicPage"));
+const CompaniesPage = lazy(() => import("@/features/companies/pages/CompaniesPage"));
+const CompanyProblems = lazy(() => import("@/features/companies/pages/CompanyProblems"));
+const CompanyPacksPage = lazy(() => import("@/features/companies/pages/CompanyPacksPage"));
+const PublicProfilePage = lazy(() => import("@/features/profile/pages/PublicProfilePage"));
+const AnalyticsPage = lazy(() => import("@/features/analytics/pages/AnalyticsPage"));
+const HRQuestionsPage = lazy(() => import("@/features/hr/pages/HRQuestionsPage"));
+const ResumeInterviewPage = lazy(() => import("@/features/resume-interview/pages/ResumeInterviewPage"));
+const StudyPlanPage = lazy(() => import("@/features/study-plan/pages/StudyPlanPage"));
+const ReportsPage = lazy(() => import("@/features/reports/pages/ReportsPage"));
+const ProfilePage = lazy(() => import("@/features/profile/pages/ProfilePage"));
+const SettingsPage = lazy(() => import("@/pages/Settings/SettingsPage"));
+const NotFound = lazy(() => import("@/pages/NotFound/NotFound"));
+const CommandPalette = lazy(() => import("@/components/CommandPalette"));
 import { InterviewSessionProvider } from "@/features/interview/context/InterviewSessionProvider";
-import FloatingInterviewTimer from "@/features/interview/components/FloatingInterviewTimer";
+const FloatingInterviewTimer = lazy(() => import("@/features/interview/components/FloatingInterviewTimer"));
 
 // Sidebar order — navigating to a later page slides in from the right,
 // navigating back to an earlier page slides in from the left.
@@ -118,6 +125,13 @@ function App() {
       <NavigationProgress />
       {user && <FloatingInterviewTimer />}
       {user && <CommandPalette />}
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">
+            Loading…
+          </div>
+        }
+      >
       <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         {/* Landing */}
@@ -269,10 +283,15 @@ function App() {
 
         <Route
           path="*"
-          element={<Navigate to="/" replace />}
+          element={
+            <AnimatedPage>
+              <NotFound />
+            </AnimatedPage>
+          }
         />
       </Routes>
     </AnimatePresence>
+      </Suspense>
     </InterviewSessionProvider>
   );
 }

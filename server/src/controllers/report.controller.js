@@ -27,10 +27,16 @@ export const getReport = async (req, res) => {
     // completed interviews — not a difficulty mix. With no interviews
     // it is 0, because there is no interview performance to measure.
 
+    // Only the score fields below are read — never load full
+    // question/answer payloads for aggregates (audit #8).
     const completedInterviews = await Interview.find({
       user: userId,
       status: "completed",
-    }).lean();
+    })
+      .select(
+        "overallScore communication technicalKnowledge problemSolving confidence"
+      )
+      .lean();
 
     const interviews = completedInterviews.length;
 
@@ -66,7 +72,9 @@ export const getReport = async (req, res) => {
     const strongestSkill =
       [...skillEntries].sort((a, b) => b[1] - a[1])[0] || null;
 
-    const progress = await UserProgress.findOne({ userId });
+    const progress = await UserProgress.findOne({ userId })
+      .select("solvedProblems")
+      .lean();
 
     const noDsaData = !progress || progress.solvedProblems.length === 0;
 

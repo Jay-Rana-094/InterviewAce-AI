@@ -112,7 +112,9 @@ export const generateStudyPlan = async (req, res) => {
     const completedInterviews = await Interview.find({
       user: userId,
       status: "completed",
-    }).lean();
+    })
+      .select("overallScore")
+      .lean();
 
     const interviews = completedInterviews.length;
     const avgScore =

@@ -66,6 +66,15 @@ const hasValidResumeSignature = (file) => {
   }
 };
 
+/*
+ * Cap extracted text before it reaches the synchronous NLP engine
+ * (Ponytail audit #6): a real resume is a few thousand chars; a
+ * pathological PDF/DOCX can extract megabytes and pin the single
+ * server process. 60k chars is ~10 dense pages — honest resumes
+ * never reach it.
+ */
+const MAX_EXTRACTED_TEXT_LENGTH = 60000;
+
 const extractResumeText = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
 
@@ -79,7 +88,7 @@ const extractResumeText = async (file) => {
 
     const pdf = await parser.getText();
 
-    return pdf.text;
+    return String(pdf.text || "").slice(0, MAX_EXTRACTED_TEXT_LENGTH);
   }
 
   // DOCX
@@ -88,7 +97,7 @@ const extractResumeText = async (file) => {
       path: file.path,
     });
 
-    return result.value;
+    return String(result.value || "").slice(0, MAX_EXTRACTED_TEXT_LENGTH);
   }
 
   throw new Error("Unsupported file.");
@@ -359,6 +368,16 @@ const cleanShortText = (value, maxLength = 200) =>
     : "";
 
 export const uploadResume = async (req, res) => {
+  /*
+   * Create-then-delete (Ponytail audit #6): the new resume is
+   * extracted, analysed and SAVED before the old one is touched,
+   * so a failure anywhere leaves the previous resume intact.
+   * `savedResume` tracks whether the new document exists yet —
+   * the catch block only unlinks the uploaded file while it does
+   * not, so a late failure can never delete the live resume file
+   * or leak an orphan.
+   */
+  let savedResume = null;
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -378,37 +397,27 @@ export const uploadResume = async (req, res) => {
       });
     }
 
-    // Extract text
+    // Extract text (capped in extractResumeText)
     const resumeText = await extractResumeText(req.file);
 
     // Own-NLP analysis (AI only as fallback). An optional
-    // jobDescription in the form data adds a JD match score.
+    // jobDescription in the form data adds a JD match score;
+    // cap it like saved JDs so NLP input stays bounded.
+    const jobDescription =
+      typeof req.body.jobDescription === "string"
+        ? req.body.jobDescription.slice(
+            0,
+            MAX_SAVED_JD_TEXT_LENGTH
+          )
+        : "";
     const analysis = await runAnalysis(
       resumeText,
-      req.body.jobDescription || "",
+      jobDescription,
       req.userId
     );
 
-    // Remove old resume if exists
-    const existingResume = await Resume.findOne({
-      user: req.userId,
-    });
-
-    if (existingResume) {
-      /*
-       * Phase D version tracking: preserve the previous analyzed
-       * version's scores before replacing its file/document.
-       */
-      await archiveResumeHistory(existingResume);
-
-      if (fs.existsSync(existingResume.filePath)) {
-        fs.unlinkSync(existingResume.filePath);
-      }
-
-      await Resume.findByIdAndDelete(existingResume._id);
-    }
-
-    // Save new resume
+    // Save the new resume FIRST. If this throws, the old resume
+    // is still the live one and the catch unlinks the new file.
     const resume = await Resume.create({
       user: req.userId,
 
@@ -424,6 +433,35 @@ export const uploadResume = async (req, res) => {
 
       ...analysisFields(analysis),
     });
+    savedResume = resume;
+
+    /*
+     * Now retire every older resume for this user (normally one;
+     * deleting all also heals any duplicates concurrent uploads
+     * created before this ordering existed). Best-effort: the new
+     * resume is already live, so a cleanup failure must not fail
+     * the upload — worst case a stale doc/file lingers.
+     */
+    try {
+      const oldResumes = await Resume.find({
+        user: req.userId,
+        _id: { $ne: resume._id },
+      });
+      for (const oldResume of oldResumes) {
+        // Phase D version tracking: preserve the previous
+        // version's scores before replacing it.
+        await archiveResumeHistory(oldResume);
+        if (fs.existsSync(oldResume.filePath)) {
+          fs.unlinkSync(oldResume.filePath);
+        }
+        await Resume.findByIdAndDelete(oldResume._id);
+      }
+    } catch (cleanupError) {
+      console.error(
+        "Old resume cleanup failed:",
+        cleanupError.message
+      );
+    }
 
     await attachPercentile(resume, analysis);
 
@@ -440,6 +478,20 @@ export const uploadResume = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+
+    // Orphan cleanup: extraction/analysis/DB failed before the
+    // new resume was saved — remove the uploaded file so failed
+    // uploads never fill the disk. Once savedResume exists the
+    // file IS the live resume and must stay.
+    if (!savedResume && req.file?.path) {
+      try {
+        if (fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+      } catch {
+        /* already gone — nothing to clean */
+      }
+    }
 
     res.status(500).json({
       success: false,

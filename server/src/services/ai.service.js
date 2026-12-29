@@ -1,6 +1,13 @@
 import axios from "axios";
 
 import { parseBulletRewrites } from "../utils/bulletRewrites.js";
+import {
+  validateAtsAnalysis,
+  validateEvaluation,
+  validateQuestions,
+  validateResumePrep,
+  validateStudyPlan,
+} from "../utils/aiValidation.js";
 import { validateCoverLetter } from "../utils/coverLetter.js";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
@@ -227,7 +234,15 @@ No explanation.
 Only JSON.
 `;
 
-  return await callOpenRouter(prompt);
+  const response = await callOpenRouter(prompt);
+
+  /* Validated/coerced (audit #7): plain question strings,
+     deduped and capped — never raw model JSON. */
+  const questions = validateQuestions(response, questionCount);
+  if (questions.length === 0) {
+    throw new Error("AI returned no usable questions.");
+  }
+  return questions;
 };
 
 export const evaluateInterview = async (interview, memoryContext = "") => {
@@ -315,7 +330,11 @@ No explanation.
 
   const response = await callOpenRouter(prompt);
 
-  return JSON.parse(response);
+  const evaluation = validateEvaluation(response);
+  if (!evaluation) {
+    throw new Error("AI returned an invalid evaluation.");
+  }
+  return evaluation;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -387,7 +406,11 @@ Rules:
 
   const response = await callOpenRouter(prompt);
 
-  return JSON.parse(response);
+  const prep = validateResumePrep(response);
+  if (!prep) {
+    throw new Error("AI returned invalid interview prep.");
+  }
+  return prep;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -455,7 +478,11 @@ Rules:
 
   const response = await callOpenRouter(prompt);
 
-  return JSON.parse(response);
+  const plan = validateStudyPlan(response, days);
+  if (!plan) {
+    throw new Error("AI returned an invalid study plan.");
+  }
+  return plan;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -541,7 +568,11 @@ Exactly 3 improvements.
 
   const response = await callOpenRouter(prompt);
 
-  return JSON.parse(response);
+  const analysis = validateAtsAnalysis(response);
+  if (!analysis) {
+    throw new Error("AI returned an invalid ATS analysis.");
+  }
+  return analysis;
 };
 
 /* -------------------------------------------------------------------------- */
