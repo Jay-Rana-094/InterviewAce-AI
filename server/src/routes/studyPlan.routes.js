@@ -8,12 +8,13 @@ import {
   requireAuth,
   requireOwnUserParam,
 } from "../middleware/auth.middleware.js";
+import { aiRateLimiter } from "../middleware/rateLimit.middleware.js";
 
 const router = express.Router();
 
 router.use(requireAuth);
 
-router.post("/generate", generateStudyPlan);
+router.post("/generate", aiRateLimiter, generateStudyPlan);
 
 router.get(
   "/:userId",

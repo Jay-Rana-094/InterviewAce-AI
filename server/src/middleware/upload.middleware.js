@@ -9,6 +9,21 @@ if (!fs.existsSync(uploadPath)) {
   fs.mkdirSync(uploadPath);
 }
 
+/*
+ * Only PDF and DOCX are accepted (Ponytail audit #3): text
+ * extraction supports exactly those two, so legacy .doc is
+ * rejected here with a clear message instead of failing after
+ * upload. The stored filename always gets the validated
+ * extension — never whatever extension the client claimed —
+ * and the controller additionally checks magic bytes before
+ * the file is used.
+ */
+const ALLOWED_TYPES = {
+  ".pdf": "application/pdf",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
 const storage = multer.diskStorage({
   destination(req, file, cb) {
     cb(null, uploadPath);
@@ -20,30 +35,39 @@ const storage = multer.diskStorage({
       "-" +
       Math.round(Math.random() * 1e9);
 
+    const ext = path
+      .extname(file.originalname)
+      .toLowerCase();
+
     cb(
       null,
-      uniqueName + path.extname(file.originalname)
+      uniqueName + (ALLOWED_TYPES[ext] ? ext : ".bin")
     );
   },
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowed =
-    file.mimetype === "application/pdf" ||
-    file.mimetype ===
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-    file.mimetype === "application/msword";
+  const ext = path
+    .extname(file.originalname)
+    .toLowerCase();
 
-  if (allowed) {
-    cb(null, true);
-  } else {
-    cb(
+  if (ext === ".doc") {
+    return cb(
       new Error(
-        "Only PDF and DOC/DOCX files are allowed."
+        "Legacy .doc files are not supported. Please upload a PDF or DOCX resume."
       ),
       false
     );
   }
+
+  if (ALLOWED_TYPES[ext] && file.mimetype === ALLOWED_TYPES[ext]) {
+    return cb(null, true);
+  }
+
+  return cb(
+    new Error("Only PDF and DOCX files are allowed."),
+    false
+  );
 };
 
 const upload = multer({

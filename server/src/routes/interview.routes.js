@@ -13,12 +13,13 @@ import {
   requireAuth,
   requireOwnUserParam,
 } from "../middleware/auth.middleware.js";
+import { aiRateLimiter } from "../middleware/rateLimit.middleware.js";
 
 const router = express.Router();
 
 router.use(requireAuth);
 
-router.post("/create", createInterview);
+router.post("/create", aiRateLimiter, createInterview);
 
 // Declared before /:id so "active" is never treated as an id.
 router.get(
@@ -35,6 +36,6 @@ router.patch("/:id/progress", updateInterviewProgress);
 
 router.post("/:id/abandon", abandonInterview);
 
-router.post("/:id/evaluate", evaluateInterviewController);
+router.post("/:id/evaluate", aiRateLimiter, evaluateInterviewController);
 
 export default router;

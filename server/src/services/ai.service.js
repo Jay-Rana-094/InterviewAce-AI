@@ -20,11 +20,20 @@ const MODELS = [
   "openrouter/free",
 ].filter((model, index, list) => model && list.indexOf(model) === index);
 
+/*
+ * Hard time bounds on every OpenRouter call (Ponytail audit #4).
+ * One attempt gets at most 40s; the whole fallback chain gets at
+ * most 90s total, so a hung free model can never pin a request
+ * (and the single server process) for minutes. Callers that used
+ * to pass 60s are clamped to the same bounds — bullet rewrites
+ * and cover letters already fall back to templates on failure.
+ */
+const AI_ATTEMPT_TIMEOUT_MS = 40000;
+const AI_TOTAL_BUDGET_MS = 90000;
+
 // One chat-completions call against a single model. Returns the
 // reply text, or throws (empty replies count as a failure, so a
 // reasoning model that returns no text falls through to the next).
-// `timeoutMs` is optional; existing callers pass nothing and keep
-// axios's no-timeout default.
 async function postChat(model, messages, timeoutMs) {
   const apiKey = process.env.OPENROUTER_API_KEY;
 
@@ -46,7 +55,10 @@ async function postChat(model, messages, timeoutMs) {
         "HTTP-Referer": "http://localhost:5001",
         "X-Title": "InterviewAce AI",
       },
-      ...(timeoutMs ? { timeout: timeoutMs } : {}),
+      timeout: Math.min(
+        timeoutMs || AI_ATTEMPT_TIMEOUT_MS,
+        AI_ATTEMPT_TIMEOUT_MS
+      ),
     }
   );
 
@@ -66,10 +78,23 @@ async function postChat(model, messages, timeoutMs) {
 // another model would fail the same way.
 async function chatWithFallback(messages, timeoutMs) {
   let lastError = null;
+  const deadline = Date.now() + AI_TOTAL_BUDGET_MS;
 
   for (const model of MODELS) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 5000) {
+      break;
+    }
+
     try {
-      return await postChat(model, messages, timeoutMs);
+      return await postChat(
+        model,
+        messages,
+        Math.min(
+          timeoutMs || AI_ATTEMPT_TIMEOUT_MS,
+          remainingMs
+        )
+      );
     } catch (err) {
       lastError = err;
 
@@ -212,10 +237,10 @@ export const evaluateInterview = async (interview, memoryContext = "") => {
 Question ${index + 1}
 
 Question:
-${item.question}
+${String(item.question || "").slice(0, 1000)}
 
 Candidate Answer:
-${item.answer || "No answer provided."}
+${String(item.answer || "No answer provided.").slice(0, 5000)}
 `
     )
     .join("\n\n");
@@ -302,6 +327,8 @@ No explanation.
 // interview questions (4 project-based, 4 technical, 4 HR),
 // each with what it is based on and a short tip for answering.
 export const generateResumeInterviewPrep = async (resumeText) => {
+  // Cap prompt size: a real resume is a few thousand chars.
+  resumeText = String(resumeText || "").slice(0, 15000);
   const prompt = `
 You are an expert technical interviewer preparing a fresher for placements.
 
@@ -436,6 +463,7 @@ Rules:
 /* -------------------------------------------------------------------------- */
 
 export const analyzeResume = async (resumeText, memoryContext = "") => {
+  resumeText = String(resumeText || "").slice(0, 15000);
   const prompt = `
 You are an expert ATS (Applicant Tracking System) Resume Analyzer.
 
@@ -578,9 +606,10 @@ Rules — these are strict:
 - Only JSON. No markdown. No explanation.
 `;
 
-  /* Batched rewrite can be slow on free models; cap the wait so
-     the endpoint falls back to templates instead of hanging. */
-  const response = await callOpenRouter(prompt, 60000);
+  /* Batched rewrite can be slow on free models; the service
+     caps every attempt at 40s / 90s total so the endpoint falls
+     back to templates instead of hanging. */
+  const response = await callOpenRouter(prompt);
 
   const entries = parseBulletRewrites(response, bullets);
 
@@ -666,11 +695,10 @@ Rules — these are strict:
 
   /* Raw chat (not callOpenRouter) so markdown fences survive to
      the validator and reject the reply instead of being silently
-     stripped. 60s cap like the bullet rewrites. */
-  const response = await chatWithFallback(
-    [{ role: "user", content: prompt }],
-    60000
-  );
+     stripped. Same 40s/90s time bounds as every AI call. */
+  const response = await chatWithFallback([
+    { role: "user", content: prompt },
+  ]);
 
   const letter = validateCoverLetter(response);
 

@@ -33,6 +33,39 @@ import {
   livePercentile,
 } from "../nlp/data/benchmark.js";
 
+/*
+ * Magic-byte check (Ponytail audit #3): the upload filter trusts
+ * the client-declared extension/mimetype, so verify the actual
+ * file signature before the file is parsed or kept. PDF starts
+ * with "%PDF-"; DOCX is a zip and starts with "PK\x03\x04".
+ */
+const hasValidResumeSignature = (file) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const fd = fs.openSync(file.path, "r");
+  try {
+    const header = Buffer.alloc(5);
+    const bytesRead = fs.readSync(fd, header, 0, 5, 0);
+    if (ext === ".pdf") {
+      return (
+        bytesRead >= 5 &&
+        header.toString("latin1") === "%PDF-"
+      );
+    }
+    if (ext === ".docx") {
+      return (
+        bytesRead >= 4 &&
+        header[0] === 0x50 && // P
+        header[1] === 0x4b && // K
+        header[2] === 0x03 &&
+        header[3] === 0x04
+      );
+    }
+    return false;
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
 const extractResumeText = async (file) => {
   const ext = path.extname(file.originalname).toLowerCase();
 
@@ -334,6 +367,17 @@ export const uploadResume = async (req, res) => {
       });
     }
 
+    // Reject spoofed uploads (renamed non-PDF/DOCX) before the
+    // file is parsed or kept on disk.
+    if (!hasValidResumeSignature(req.file)) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({
+        success: false,
+        message:
+          "That file is not a valid PDF or DOCX resume.",
+      });
+    }
+
     // Extract text
     const resumeText = await extractResumeText(req.file);
 
@@ -439,6 +483,63 @@ export const deleteResume = async (req, res) => {
 };
 
 /*
+GET /api/resume/file/:filename
+
+Stream the stored resume file to its owner only (Ponytail audit
+#3 — uploads/ is no longer served statically). Ownership is part
+of the lookup, so another user's filename is a plain 404, same
+as a file that does not exist. The disk path comes from the
+database document, never from the URL, so path traversal via
+:filename is impossible.
+*/
+export const downloadResumeFile = async (req, res) => {
+  try {
+    const resume = await Resume.findOne({
+      filename: req.params.filename,
+      user: req.userId,
+    });
+
+    if (!resume || !fs.existsSync(resume.filePath)) {
+      return res.status(404).json({
+        success: false,
+        message: "Resume file not found.",
+      });
+    }
+
+    const ext = path
+      .extname(resume.filename)
+      .toLowerCase();
+    const contentType =
+      ext === ".pdf"
+        ? "application/pdf"
+        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    // Header-safe download name: strip quotes/control chars and
+    // any path separators from the original filename.
+    const downloadName = (
+      resume.originalName || resume.filename
+    ).replace(/["\r\n/\\]/g, "_");
+
+    res.set({
+      "Content-Type": contentType,
+      "Content-Disposition": `attachment; filename="${downloadName}"`,
+      "X-Content-Type-Options": "nosniff",
+    });
+
+    return fs
+      .createReadStream(path.resolve(resume.filePath))
+      .pipe(res);
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to download resume.",
+    });
+  }
+};
+
+/*
 POST /api/resume/interview-prep
 Body: { userId }
 
@@ -525,6 +626,13 @@ export const matchJobDescription = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "jobDescription is required.",
+      });
+    }
+
+    if (jobDescription.length > MAX_SAVED_JD_TEXT_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: "Job description text is too long.",
       });
     }
 

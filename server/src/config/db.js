@@ -3,8 +3,9 @@ import mongoose from "mongoose";
 const connectDB = async () => {
   try {
     if (!process.env.MONGODB_URI) {
-      console.log("⚠️ MONGODB_URI not found in .env");
-      return;
+      throw new Error(
+        "MONGODB_URI is not set. Set it in server/.env and restart."
+      );
     }
 
     await mongoose.connect(process.env.MONGODB_URI);

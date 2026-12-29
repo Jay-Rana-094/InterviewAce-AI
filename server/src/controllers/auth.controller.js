@@ -1,18 +1,47 @@
 import User from "../models/User.js";
 import generateToken from "../utils/generateToken.js";
 
+/*
+ * Email is normalized at the boundary (Ponytail audit #5): the
+ * schema lowercases on save, so queries must lowercase too —
+ * otherwise Jay@… cannot log in after registering as jay@…, and
+ * re-registering with different case slips past the duplicate
+ * check into a unique-index 500.
+ */
+export const normalizeEmail = (email) =>
+  typeof email === "string" ? email.trim().toLowerCase() : "";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * @route   POST /api/auth/register
  */
 export const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, password } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     // Validation
     if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
         message: "Please fill all fields.",
+      });
+    }
+
+    if (!EMAIL_PATTERN.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address.",
+      });
+    }
+
+    // New registrations only: minimum 8 characters. The schema
+    // stays at 6 so existing accounts are never locked out.
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters.",
       });
     }
 
@@ -59,7 +88,15 @@ export const registerUser = async (req, res) => {
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
+
+    if (!email || typeof password !== "string" || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Email or Password",
+      });
+    }
 
     const user = await User.findOne({ email }).select("+password");
 

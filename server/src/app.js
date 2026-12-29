@@ -22,6 +22,10 @@ import memoryRoutes from "./routes/memory.routes.js";
 
 const app = express();
 
+// One nginx hop in front on EC2: trust its X-Forwarded-For so
+// req.ip is the real client (the auth rate limiter keys on it).
+app.set("trust proxy", 1);
+
 app.use(
   cors({
     origin: [
@@ -35,12 +39,16 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+// Explicit body cap: saved JDs allow 100k chars of text, which
+// the 100kb default could reject; 1mb covers honest payloads
+// with room to spare and bounds the rest.
+app.use(express.json({ limit: "1mb" }));
 
 app.use(express.urlencoded({ extended: true }));
 
-// Serve uploaded resumes
-app.use("/uploads", express.static("uploads"));
+// Uploaded resumes are NOT served statically (Ponytail audit #3):
+// they are private files, streamed only through the authenticated,
+// ownership-checked GET /api/resume/file/:filename route.
 
 // Routes
 app.use("/api/auth", authRoutes);

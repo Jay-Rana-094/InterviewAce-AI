@@ -28,17 +28,36 @@ export const createInterview = async (req, res) => {
       experience,
       difficulty,
       type,
-      questionCount,
       questions: providedQuestions,
     } = req.body;
+
+    // Validate before any AI call (Ponytail audit #4): a bad
+    // userId or an unbounded questionCount must never burn
+    // free-tier quota. Client offers 5/10/15/20 questions.
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid userId.",
+      });
+    }
+
+    const questionCount = Math.min(
+      20,
+      Math.max(1, Math.floor(Number(req.body.questionCount)) || 10)
+    );
+
+    const capText = (value) =>
+      typeof value === "string" ? value.slice(0, 200) : value;
 
     let questions;
 
     // Resume-based interviews pass their own questions (built from
     // the resume). Use them as-is and skip AI generation.
     if (Array.isArray(providedQuestions) && providedQuestions.length > 0) {
-      questions = providedQuestions.map((item) => ({
-        question: typeof item === "string" ? item : item.question,
+      questions = providedQuestions.slice(0, 20).map((item) => ({
+        question: String(
+          typeof item === "string" ? item : item.question || ""
+        ).slice(0, 1000),
         answer: "",
         feedback: "",
         score: 0,
@@ -48,11 +67,11 @@ export const createInterview = async (req, res) => {
       const memoryContext = await getProfileSummary(userId);
 
       const aiQuestions = await generateInterviewQuestions({
-        company,
-        role,
-        experience,
-        difficulty,
-        type,
+        company: capText(company),
+        role: capText(role),
+        experience: capText(experience),
+        difficulty: capText(difficulty),
+        type: capText(type),
         questionCount,
         memoryContext,
       });
@@ -68,19 +87,17 @@ export const createInterview = async (req, res) => {
         });
       }
 
-      questions = parsedQuestions.map((item) => ({
-        question: item.question,
-        answer: "",
-        feedback: "",
-        score: 0,
-      }));
-    }
-
-    if (!mongoose.Types.ObjectId.isValid(userId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid userId.",
-      });
+      questions = (Array.isArray(parsedQuestions)
+        ? parsedQuestions
+        : []
+      )
+        .slice(0, questionCount)
+        .map((item) => ({
+          question: String(item.question || "").slice(0, 1000),
+          answer: "",
+          feedback: "",
+          score: 0,
+        }));
     }
 
     // One resumable interview at a time. Starting a new one is
@@ -256,7 +273,9 @@ export const updateInterviewProgress = async (req, res) => {
     }
 
     if (answer !== undefined) {
-      interview.questions[answerIndex].answer = String(answer ?? "");
+      interview.questions[answerIndex].answer = String(
+        answer ?? ""
+      ).slice(0, 10000);
     }
 
     const elapsedIndex =

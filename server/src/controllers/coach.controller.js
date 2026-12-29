@@ -26,9 +26,19 @@ export const coachChat = async (req, res) => {
   try {
     const { userId, message } = req.body;
 
-    if (!userId || !message || !message.trim()) {
+    if (
+      !userId ||
+      typeof message !== "string" ||
+      !message.trim()
+    ) {
       return res.status(400).json({
         message: "userId and a non-empty message are required.",
+      });
+    }
+
+    if (message.length > 2000) {
+      return res.status(400).json({
+        message: "Message is too long (2000 characters max).",
       });
     }
 

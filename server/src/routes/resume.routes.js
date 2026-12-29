@@ -5,6 +5,7 @@ import {
   requireAuth,
   requireOwnUserParam,
 } from "../middleware/auth.middleware.js";
+import { aiRateLimiter } from "../middleware/rateLimit.middleware.js";
 
 import {
   uploadResume,
@@ -19,6 +20,7 @@ import {
   matchSavedJD,
   createBulletRewrites,
   createCoverLetter,
+  downloadResumeFile,
 } from "../controllers/resume.controller.js";
 
 const router = express.Router();
@@ -26,13 +28,39 @@ const router = express.Router();
 router.use(requireAuth);
 
 /*
+ * Multer errors (wrong type, .doc, over 5 MB) as JSON 400s
+ * instead of Express's default HTML error page.
+ */
+const uploadResumeFile = (req, res, next) => {
+  upload.single("resume")(req, res, (error) => {
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    return next();
+  });
+};
+
+/*
 POST
 /api/resume/upload
 */
 router.post(
   "/upload",
-  upload.single("resume"),
+  uploadResumeFile,
   uploadResume
+);
+
+/*
+GET
+/api/resume/file/:filename
+Owner-only resume download (uploads/ is not public anymore).
+*/
+router.get(
+  "/file/:filename",
+  downloadResumeFile
 );
 
 /*
@@ -102,6 +130,7 @@ Body: { userId }
 */
 router.post(
   "/interview-prep",
+  aiRateLimiter,
   generateResumePrep
 );
 
@@ -123,6 +152,7 @@ Stronger versions of the weakest analyzed bullets (Phase E1).
 */
 router.post(
   "/bullet-rewrites",
+  aiRateLimiter,
   createBulletRewrites
 );
 
@@ -137,5 +167,6 @@ Exactly one of jdId / jobDescription.
 */
 router.post(
   "/cover-letter",
+  aiRateLimiter,
   createCoverLetter
 );

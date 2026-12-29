@@ -1,5 +1,4 @@
 import { OAuth2Client } from "google-auth-library";
-import bcrypt from "bcryptjs";
 
 import User from "../models/User.js";
 import generateToken from "../utils/generateToken.js";
@@ -30,11 +29,29 @@ console.log("Credential received:", credential ? "YES" : "NO");
 
     const {
       sub,
-      email,
       name,
       picture,
       email_verified,
     } = payload;
+
+    // Same boundary normalization as local auth (audit #5).
+    const email =
+      typeof payload.email === "string"
+        ? payload.email.trim().toLowerCase()
+        : "";
+
+    /*
+     * Never link (or create) an account from an unverified
+     * Google email: anyone could register a Google account with
+     * someone else's address and take over the local account
+     * that matches it.
+     */
+    if (!email || email_verified !== true) {
+      return res.status(401).json({
+        success: false,
+        message: "Google email is not verified.",
+      });
+    }
 
     let user = await User.findOne({ email });
 
@@ -44,15 +61,14 @@ console.log("Credential received:", credential ? "YES" : "NO");
         .toString(36)
         .slice(-12);
 
-      const hashedPassword = await bcrypt.hash(
-        randomPassword,
-        10
-      );
-
+      // Plain value: the User pre-save hook hashes it. (This
+      // used to pre-hash, so the stored password was a hash of
+      // a hash — harmless for Google-only accounts, a trap if
+      // password login were ever enabled for them.)
       user = await User.create({
         name,
         email,
-        password: hashedPassword,
+        password: randomPassword,
 
         googleId: sub,
         provider: "google",

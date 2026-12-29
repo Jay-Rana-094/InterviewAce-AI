@@ -69,6 +69,18 @@ export const generateStudyPlan = async (req, res) => {
       });
     }
 
+    if (
+      typeof company !== "string" ||
+      typeof role !== "string" ||
+      company.length > 200 ||
+      role.length > 200
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Company and role must be short text values.",
+      });
+    }
+
     // "Today" in the user's timezone (Asia/Kolkata), not the
     // server's UTC date — at night IST the UTC date is a day
     // behind, which used to shift the whole plan by one day.
